@@ -5,6 +5,10 @@ import Login from './screens/Login';
 import SplashScreen from './components/SplashScreen';
 import Dashboard from './screens/Dashboard';
 import Receiving from './screens/Receiving';
+import AddNew from './screens/AddNew';
+import TransferToStore from './screens/Kitting';
+import Kititng from './screens/Kitting';
+import KittingDetails from './screens/KittingDetails';
 
 const Stack = createStackNavigator();
 
@@ -16,6 +20,10 @@ function App() {
         <Stack.Screen name="Login" component={Login} />
         <Stack.Screen name="Dashboard" component={Dashboard} />
         <Stack.Screen name="Receiving" component={Receiving} />
+        <Stack.Screen name="AddNew" component={AddNew} />
+        <Stack.Screen name="TransferToStore" component={TransferToStore} />
+        <Stack.Screen name="Kitting" component={Kititng} />
+        <Stack.Screen name="KittingDetails" component={KittingDetails} />
       </Stack.Navigator>
     </NavigationContainer>
   );
