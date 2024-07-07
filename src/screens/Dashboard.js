@@ -3,6 +3,7 @@ import { StyleSheet, View, Text, Image, TouchableOpacity } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import BottomNavBar from '../components/BottomNavbar';
+import Kitting from '../screens/Kitting';
 
 const Dashboard = () => {
   const navigation = useNavigation();
@@ -43,6 +44,10 @@ const Dashboard = () => {
     navigation.navigate('TransferToStore');
   };
 
+  const handleKitting = () => {
+    navigation.navigate('Kitting');
+  };
+
   return (
     <View style={styles.container}>
       <View style={styles.leftContainer}>
@@ -61,10 +66,10 @@ const Dashboard = () => {
           </TouchableOpacity>
         </View>
         <View style={styles.boxRow}>
-          <View style={[styles.boxContainer, styles.inactiveBox]}>
-            <Image source={require('../assets/icon/kitting.png')} style={styles.boxIcon} />
-            <Text style={[styles.boxText, styles.inactiveText]}>Kitting</Text>
-          </View>
+                <TouchableOpacity onPress={handleKitting} style={styles.boxContainer}>
+                    <Image source={require('../assets/icon/kitting.png')} style={styles.boxIcon} />
+                    <Text style={styles.boxText}>Kitting</Text>
+                </TouchableOpacity>
           <View style={[styles.boxContainer, styles.inactiveBox]}>
             <Image source={require('../assets/icon/preparation.png')} style={styles.boxIcon} />
             <Text style={[styles.boxText, styles.inactiveText]}>Preparation</Text>
