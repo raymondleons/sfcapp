@@ -1,0 +1,188 @@
+import React, { useState, useEffect } from 'react';
+import { View, Text, Image, StyleSheet, ScrollView, TextInput, TouchableOpacity, StatusBar, Alert, ToastAndroid } from 'react-native';
+import axios from 'axios';
+import { Header } from 'react-native-elements';
+import { useNavigation } from '@react-navigation/native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+const TransferToStore = () => {
+  const [searchQuery, setSearchQuery] = useState('');
+  const [material, setMaterial] = useState(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [reload, setReload] = useState(false);
+  const [badge, setBadge] = useState(null); // State for user badge
+  const navigation = useNavigation();
+
+  useEffect(() => {
+    const fetchBadge = async () => {
+      const userData = await AsyncStorage.getItem('user_data');
+      if (userData) {
+        const { badge } = JSON.parse(userData);
+        setBadge(badge);
+      }
+    };
+
+    fetchBadge();
+  }, []);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      if (!searchQuery) {
+        setMaterial(null);
+        return;
+      }
+
+      setIsLoading(true);
+      try {
+        const response = await axios.get(`http://win-psfc.cei.com.sg:3000/api/material/internal_sn/${searchQuery}`);
+        const data = response.data;
+        if (data.material && data.material.status === 1) {
+          setMaterial(data.material);
+          handleTransfer(data.material);
+        } else {
+          setMaterial(null);
+        }
+      } catch (error) {
+        console.error('Error fetching material:', error);
+        setMaterial(null);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchData();
+  }, [searchQuery, reload]);
+
+  const handleTransfer = async (material) => {
+    if (!badge) {
+      Alert.alert('Error', 'User badge not found.');
+      return;
+    }
+
+    try {
+      const date = new Date();
+      const dateReceived = date.toISOString().split('T')[0];
+      const timeReceived = date.toTimeString().split(' ')[0];
+
+      await axios.post('http://win-psfc.cei.com.sg:3000/api/material/update_status', {
+        internal_sn: material.internal_sn,
+        status: 2,
+        badge_received_iqc: badge,
+        date_received_iqc: dateReceived,
+        time_received_iqc: timeReceived,
+      });
+
+      await axios.post('http://win-psfc.cei.com.sg:3000/api/material/update_qty_stock', {
+        internal_sn: material.internal_sn,
+      });
+
+      ToastAndroid.show('Material status and qty stock updated successfully', ToastAndroid.SHORT);
+      setReload(!reload);
+    } catch (error) {
+      console.error('Error updating material status or qty stock:', error);
+      Alert.alert('Error', 'Failed to update material status or qty stock. Please try again.');
+    }
+  };
+
+  return (
+    <>
+      <StatusBar backgroundColor="#00d163" barStyle="light-content" />
+      <Header
+        leftComponent={
+          <TouchableOpacity onPress={() => navigation.navigate('Dashboard')}>
+            <Image source={require('../assets/icon/back.png')} style={{ width: 24, height: 24 }} />
+          </TouchableOpacity>
+        }
+        centerComponent={{ text: 'Transfer to Store', style: { color: '#fff', fontSize: 18, fontWeight: 'bold' } }}
+        containerStyle={{ backgroundColor: '#00d163' }}
+      />
+      <View style={styles.container}>
+        <TextInput
+          style={styles.input}
+          placeholder="Enter Internal SN"
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          placeholderTextColor="#666"
+        />
+      </View>
+      <ScrollView style={styles.scrollView}>
+        {material ? (
+          <View style={styles.card}>
+            <Image
+              source={{ uri: material.gambar ? `http://10.64.3.1/SFC/PTST.Batam/${material.gambar}` : require('../assets/images/no_preview.png') }}
+              style={styles.gambar}
+            />
+            <View style={styles.row}>
+              <Text style={styles.title}>{material.internal_sn}</Text>
+            </View>
+            <Text style={styles.description}>{material.part_desc}</Text>
+          </View>
+        ) : (
+          !isLoading && <Text style={styles.noResultText}>No material found</Text>
+        )}
+      </ScrollView>
+    </>
+  );
+};
+
+const styles = StyleSheet.create({
+  container: {
+    padding: 16,
+  },
+  input: {
+    height: 40,
+    borderColor: '#ccc',
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 16,
+    marginBottom: 16,
+    backgroundColor: '#fff',
+    color: '#333',
+    fontSize: 16,
+  },
+  scrollView: {
+    flex: 1,
+  },
+  card: {
+    backgroundColor: '#fff',
+    borderRadius: 8,
+    padding: 16,
+    margin: 16,
+    shadowColor: '#000',
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
+    shadowOpacity: 0.25,
+    shadowRadius: 3.84,
+    elevation: 5,
+  },
+  gambar: {
+    width: '100%',
+    height: 200,
+    borderRadius: 8,
+    marginBottom: 12,
+  },
+  row: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  title: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    marginBottom: 8,
+  },
+  description: {
+    fontSize: 14,
+    color: '#666',
+  },
+  noResultText: {
+    textAlign: 'center',
+    fontSize: 16,
+    color: '#666',
+    marginTop: 20,
+  },
+});
+
+export default TransferToStore;
