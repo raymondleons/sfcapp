@@ -28,7 +28,7 @@ const KittingList = () => {
 
   const fetchAlreadyScanned = useCallback(async (jobOrder) => {
     try {
-      const response = await axios.get(`http://win-psfc.cei.com.sg:3000/api/material-kitting-scanned/${jobOrder}`);
+      const response = await axios.get(`http://win-psfc.cei.com.sg:3000/api/material/kitting/scanned/${jobOrder}`);
       const scannedData = response.data;
 
       // Count the number of scanned items
@@ -43,7 +43,7 @@ const KittingList = () => {
 
   const fetchTotalEntries = useCallback(async (jobOrder) => {
     try {
-      const response = await axios.get(`http://win-psfc.cei.com.sg:3000/api/material-kitting-scanned/count/${jobOrder}`);
+      const response = await axios.get(`http://win-psfc.cei.com.sg:3000/api/material/kitting/scanned/count/${jobOrder}`);
       const { count } = response.data;
 
       return count || 0;
@@ -59,7 +59,7 @@ const KittingList = () => {
     console.log('Fetching data...');
     setIsLoading(true);
     try {
-      const response = await axios.get(`http://win-psfc.cei.com.sg:3000/api/material-kitting/`);
+      const response = await axios.get(`http://win-psfc.cei.com.sg:3000/api/material/kitting/`);
       const newMaterials = response.data;
 
       if (newMaterials.length > 0) {
@@ -68,17 +68,16 @@ const KittingList = () => {
             const totalParts = await fetchQPAData(item.job_order);
             const alreadyScanned = await fetchAlreadyScanned(item.job_order);
             const totalEntries = await fetchTotalEntries(item.job_order);
-            return { ...item, totalParts, alreadyScanned, totalEntries };
+
+            // Calculate Total Comp. Request
+            const totalCompRequest = totalParts * (parseFloat(item.job_issue) || 0);
+
+            return { ...item, totalParts, alreadyScanned, totalEntries, totalCompRequest };
           })
         );
 
-        setMaterials((prevMaterials) => {
-          // Filter out any duplicate items
-          const filteredMaterials = materialsWithData.filter(
-            (newItem) => !prevMaterials.some((prevItem) => prevItem.job_order === newItem.job_order)
-          );
-          return [...prevMaterials, ...filteredMaterials];
-        });
+        setMaterials(materialsWithData);
+        setIsEndReached(true); // Set end reached to true to prevent further loading
       } else {
         console.log('No more materials to load.');
         setIsEndReached(true);
@@ -94,9 +93,6 @@ const KittingList = () => {
 
   useEffect(() => {
     fetchData();
-    const interval = setInterval(fetchData, 30000); // Update data every 30 seconds
-
-    return () => clearInterval(interval); // Cleanup on component unmount
   }, [fetchData]);
 
   const renderFooter = () => {
@@ -125,8 +121,7 @@ const KittingList = () => {
         <Card.Content>
           <Title>{item.job_order}</Title>
           <Paragraph>Total Parts: {item.totalParts}</Paragraph>
-          <Paragraph>Already Scanned: {item.alreadyScanned}</Paragraph>
-          <Paragraph>Total Entries: {item.totalEntries}</Paragraph>
+          <Paragraph>Already Scanned: {item.totalEntries}</Paragraph>
           <Paragraph>Status: {item.status_kitting}</Paragraph>
         </Card.Content>
       </Card>
@@ -141,12 +136,6 @@ const KittingList = () => {
         data={materials}
         renderItem={renderItem}
         keyExtractor={(item, index) => index.toString()}
-        onEndReached={() => {
-          if (!isLoading && !isEndReached) {
-            fetchData();
-          }
-        }}
-        onEndReachedThreshold={0.1}
         ListFooterComponent={renderFooter}
         contentContainerStyle={styles.scrollView}
       />
