@@ -78,6 +78,7 @@ const TransferToStore = () => {
 
       ToastAndroid.show('Material status and qty stock updated successfully', ToastAndroid.SHORT);
       setReload(!reload);
+      setSearchQuery(''); // Mengosongkan input setelah sukses
     } catch (error) {
       console.error('Error updating material status or qty stock:', error);
       Alert.alert('Error', 'Failed to update material status or qty stock. Please try again.');
