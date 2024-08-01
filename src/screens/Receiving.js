@@ -20,7 +20,7 @@ const getBarcodeBase64 = async (text) => {
 
 const getPartNumber = async (partId) => {
   try {
-    const response = await axios.get(`http://win-psfc.cei.com.sg:3000/api/material/part_id/${partId}`);
+    const response = await axios.get(`http://win-psfc.cei.com.sg:3000/api/material/master/part_id/${partId}`);
     console.log('API Response:', response.data); // Log respons API
     return response.data.part_number;
   } catch (error) {
@@ -155,6 +155,9 @@ const Receiving = () => {
               <td></td>
             </tr>
             <tr>
+              <td colspan="2" class="small-text" style="padding-top:2px;"><img src="${barcodeBase64}" class="barcode" /><br/></td>
+            </tr>
+            <tr>
               <td class="small-text" style="padding-top:2px;">PO: ${selectedMaterial.po}</td>
               <td></td>
             </tr>
@@ -267,7 +270,7 @@ const Receiving = () => {
               </TouchableOpacity>
             </View>
             <Text style={styles.description}>{material.partNumber}</Text>
-            <Text style={styles.description}>{material.receipt_traveller}</Text>
+            <Text style={styles.description}>{material.part_desc}</Text>
           </View>
         ))}
         <Text style={styles.endOfContentText}>That's all for now!</Text>
