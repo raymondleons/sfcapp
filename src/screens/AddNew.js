@@ -4,6 +4,7 @@ import axios from 'axios';
 import ImageCropPicker from 'react-native-image-crop-picker';
 import { Header } from 'react-native-elements';
 import { useNavigation } from '@react-navigation/native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const AddNew = () => {
     const navigation = useNavigation();
@@ -14,11 +15,24 @@ const AddNew = () => {
     const [remarks, setRemarks] = useState('');
     const [imageUri, setImageUri] = useState(null);
     const [imageName, setImageName] = useState(null);
+    const [badge, setBadge] = useState('');
 
     const qtyReceivedRef = useRef(null);
     const receiptTravellerRef = useRef(null);
     const poRef = useRef(null);
     const remarksRef = useRef(null);
+
+    useEffect(() => {
+        const fetchUserData = async () => {
+            const userData = await AsyncStorage.getItem('user_data');
+            if (userData) {
+                const { badge } = JSON.parse(userData);
+                setBadge(badge);
+            }
+        };
+    
+        fetchUserData();
+    }, []);    
 
     useEffect(() => {
         if (partNumber) {
@@ -31,7 +45,7 @@ const AddNew = () => {
             Alert.alert('Missing Information', 'Please fill in all fields.');
             return;
         }
-
+    
         try {
             const formData = new FormData();
             formData.append('part_number', partNumber);
@@ -39,6 +53,7 @@ const AddNew = () => {
             formData.append('receipt_traveller', receiptTraveller);
             formData.append('po', po);
             formData.append('remarks_received', remarks);
+            formData.append('badge', badge); // Include the badge
             if (imageUri) {
                 formData.append('gambar', {
                     uri: imageUri,
@@ -46,21 +61,21 @@ const AddNew = () => {
                     name: imageName,
                 });
             }
-
+    
             console.log('Sending data to API:', formData);
-
+    
             await axios.post('http://win-psfc.cei.com.sg:3000/api/material/add', formData, {
                 headers: {
                     'Content-Type': 'multipart/form-data',
                 },
             });
-
+    
             ToastAndroid.showWithGravity(
                 'Success Input',
                 ToastAndroid.LONG,
                 ToastAndroid.BOTTOM
             );
-
+    
             // Navigate to Receiving screen after a short delay to allow the toast to be visible for a moment
             setTimeout(() => {
                 navigation.navigate('Receiving');
@@ -77,7 +92,7 @@ const AddNew = () => {
             console.error('Error adding new material:', error);
             Alert.alert('Error', 'Failed to add material.');
         }
-    };
+    };   
 
     const getLocationByPartNumber = (partNumber) => {
         axios.get(`http://win-psfc.cei.com.sg:3000/api/material-master/location?part_number=${partNumber}`)
