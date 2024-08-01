@@ -5,7 +5,7 @@ import { useNavigation } from '@react-navigation/native';
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-export default function Login() {
+const Login = () => {
     const navigation = useNavigation();
     const [form, setForm] = useState({
         badge: ''
@@ -28,12 +28,9 @@ export default function Login() {
             showBadgeEmptyError();
             return;
         }
-
+    
         try {
-            const response = await axios.post(
-                'http://win-psfc.cei.com.sg:3000/api/login',
-                { badge: form.badge }
-            );
+            const response = await axios.post('http://win-psfc.cei.com.sg:3000/api/login', { badge: form.badge });
             console.log('Response:', response.data);
             if (response.data.token) {
                 const { token, user_name, badge } = response.data;
@@ -44,7 +41,6 @@ export default function Login() {
                     0,
                     200
                 );
-                // Save user data to AsyncStorage
                 await AsyncStorage.setItem('user_data', JSON.stringify({ token, user_name, badge: badge.toString() }));
                 navigation.navigate('Dashboard', { user_name, badge });
             } else {
@@ -54,7 +50,7 @@ export default function Login() {
             console.error('Error:', error);
             showNetworkError();
         }
-    };
+    };    
 
     return (
         <SafeAreaView style={{ flex: 1, backgroundColor: '#E8F4ED' }}>
@@ -98,101 +94,101 @@ export default function Login() {
                                 <Text style={styles.btnText}>Sign in</Text>
                             </TouchableOpacity>
                         </View>
+
                     </View>
+
+                    <Text style={styles.footerText}>Powered by CEI_PTST</Text>
                 </KeyboardAwareScrollView>
             </View>
         </SafeAreaView>
     );
-}
+};
 
 const styles = StyleSheet.create({
-  container: {
-    paddingVertical: 24,
-    paddingHorizontal: 0,
-    flexGrow: 1,
-    flexShrink: 1,
-    flexBasis: 0,
-  },
-  title: {
-    fontSize: 31,
-    fontWeight: '700',
-    color: '#1D2A32',
-    marginBottom: 6,
-  },
-  subtitle: {
-    fontSize: 15,
-    fontWeight: '500',
-    color: '#929292',
-  },
-  /** Header */
-  header: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginVertical: 36,
-  },
-  headerImg: {
-    width: 80,
-    height: 80,
-    alignSelf: 'center',
-    marginBottom: 36,
-  },
-  /** Form */
-  form: {
-    marginBottom: 24,
-    paddingHorizontal: 24,
-    flexGrow: 1,
-    flexShrink: 1,
-    flexBasis: 0,
-  },
-  formAction: {
-    marginTop: 4,
-    marginBottom: 16,
-  },
-  formFooter: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#929292',
-    textAlign: 'center',
-    letterSpacing: 0.15,
-  },
-  /** Input */
-  input: {
-    marginBottom: 16,
-  },
-  inputLabel: {
-    fontSize: 17,
-    fontWeight: '600',
-    color: '#222',
-    marginBottom: 8,
-  },
-  inputControl: {
-    height: 50,
-    backgroundColor: '#fff',
-    paddingHorizontal: 16,
-    borderRadius: 12,
-    fontSize: 15,
-    fontWeight: '500',
-    color: '#222',
-    borderWidth: 1,
-    borderColor: '#C9D3DB',
-    borderStyle: 'solid',
-  },
-  /** Button */
-  btn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 30,
-    paddingVertical: 10,
-    paddingHorizontal: 20,
-    borderWidth: 1,
-    backgroundColor: '#00d163',
-    borderColor: '#00d163',
-  },
-  btnText: {
-    fontSize: 18,
-    lineHeight: 26,
-    fontWeight: '600',
-    color: '#fff',
-  },
+    container: {
+        paddingVertical: 24,
+        paddingHorizontal: 0,
+        flexGrow: 1,
+        flexShrink: 1,
+        flexBasis: 0,
+    },
+    title: {
+        fontSize: 31,
+        fontWeight: '700',
+        color: '#1D2A32',
+        marginBottom: 6,
+    },
+    subtitle: {
+        fontSize: 15,
+        fontWeight: '500',
+        color: '#929292',
+    },
+    header: {
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginVertical: 36,
+    },
+    headerImg: {
+        width: 80,
+        height: 80,
+        alignSelf: 'center',
+        marginBottom: 36,
+    },
+    form: {
+        marginBottom: 24,
+        paddingHorizontal: 24,
+        flexGrow: 1,
+        flexShrink: 1,
+        flexBasis: 0,
+    },
+    formAction: {
+        marginTop: 4,
+        marginBottom: 16,
+    },
+    input: {
+        marginBottom: 16,
+    },
+    inputLabel: {
+        fontSize: 17,
+        fontWeight: '600',
+        color: '#222',
+        marginBottom: 8,
+    },
+    inputControl: {
+        height: 50,
+        backgroundColor: '#fff',
+        paddingHorizontal: 16,
+        borderRadius: 12,
+        fontSize: 15,
+        fontWeight: '500',
+        color: '#222',
+        borderWidth: 1,
+        borderColor: '#C9D3DB',
+        borderStyle: 'solid',
+    },
+    btn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderRadius: 30,
+        paddingVertical: 10,
+        paddingHorizontal: 20,
+        borderWidth: 1,
+        backgroundColor: '#00d163',
+        borderColor: '#00d163',
+    },
+    btnText: {
+        fontSize: 18,
+        lineHeight: 26,
+        fontWeight: '600',
+        color: '#fff',
+    },
+    footerText: {
+        textAlign: 'center',
+        marginTop: 20,
+        fontSize: 16,
+        color: '#929292',
+    },
 });
+
+export default Login;
