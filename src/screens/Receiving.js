@@ -10,13 +10,19 @@ import { Buffer } from 'buffer'; // Import Buffer dari library buffer
 const getBarcodeBase64 = async (text) => {
   try {
     const response = await axios.get(`https://bwipjs-api.metafloor.com/?bcid=code128&text=${text}&scale=2&height=8&includetext=false`, { responseType: 'arraybuffer' });
-    const base64 = Buffer.from(response.data, 'binary').toString('base64');
-    return `data:image/png;base64,${base64}`;
+    if (response.status === 200) {
+      const base64 = Buffer.from(response.data, 'binary').toString('base64');
+      return `data:image/png;base64,${base64}`;
+    } else {
+      console.error('Error generating barcode, status code:', response.status);
+      return null;
+    }
   } catch (error) {
     console.error('Error generating barcode:', error);
     return null;
   }
 };
+
 
 const getPartNumber = async (partId) => {
   try {
@@ -50,9 +56,11 @@ const Receiving = () => {
   }, []);
 
   const fetchData = async () => {
+    if (!badge) return; // Ensure badge is available
+
     setIsRefreshing(true);
     try {
-      const response = await axios.get('http://win-psfc.cei.com.sg:3000/api/material');
+      const response = await axios.get(`http://win-psfc.cei.com.sg:3000/api/material?badge=${badge}`);
       const data = response.data;
       if (Array.isArray(data)) {
         const promises = data.map(material => getPartNumber(material.part_id));
@@ -80,11 +88,10 @@ const Receiving = () => {
   useFocusEffect(
     React.useCallback(() => {
       fetchData();
-    }, [])
+    }, [badge]) // Re-fetch data when badge changes
   );
 
   const onRefresh = () => {
-    setIsRefreshing(true);
     fetchData();
     ToastAndroid.show('Load data sukses', ToastAndroid.SHORT);
   };
@@ -101,19 +108,19 @@ const Receiving = () => {
 
   const handlePrintLabel = async () => {
     if (!selectedMaterial) return;
-
+  
     const barcodeBase64 = await getBarcodeBase64(selectedMaterial.internal_sn);
     if (!barcodeBase64) {
       Alert.alert('Error', 'Failed to generate barcode. Please try again.');
       return;
     }
-
+  
     const partNumber = await getPartNumber(selectedMaterial.part_id);
     if (!partNumber) {
       Alert.alert('Error', 'Failed to fetch part number. Please try again.');
       return;
     }
-
+  
     const html = `
       <html>
         <head>
@@ -179,7 +186,7 @@ const Receiving = () => {
         </body>
       </html>
     `;
-
+  
     try {
       await RNPrint.print({ html });
       closeModal();
@@ -187,7 +194,7 @@ const Receiving = () => {
       console.error('Printing Error:', error);
       Alert.alert('Error', 'Failed to print label. Please try again.');
     }
-  };
+  };  
 
   const handleEdit = () => {
     Alert.alert('Edit', `Edit ${selectedMaterial.internal_sn}`);
