@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, TouchableOpacity, Image, Text, StyleSheet, Alert, Animated } from 'react-native';
+import { View, TouchableOpacity, Image, Text, StyleSheet, ToastAndroid, Animated } from 'react-native';
 import { useNavigation, useRoute, useFocusEffect } from '@react-navigation/native';
 
 const BottomNavBar = () => {
@@ -34,7 +34,7 @@ const BottomNavBar = () => {
   };
 
   const handleProfilPress = () => {
-    Alert.alert('Menu belum tersedia');
+    ToastAndroid.show('Menu belum tersedia', ToastAndroid.SHORT);
   };
 
   return (
@@ -73,7 +73,7 @@ const BottomNavBar = () => {
 
       <TouchableOpacity
         style={styles.navItem}
-        onPress={handleProfilPress}
+        onPress={handleProfilPress} // Menggunakan handleProfilPress untuk menampilkan Toast
       >
         {activeTab === 'Profile' && <View style={styles.activeIndicator} />}
         <Animated.Image
