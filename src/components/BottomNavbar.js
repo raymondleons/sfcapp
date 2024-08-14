@@ -1,42 +1,91 @@
-import React, { useState } from 'react';
-import { View, TouchableOpacity, Image, Text, StyleSheet, Alert } from 'react-native'; // Import Alert dari react-native
-import Dashboard from '../screens/Dashboard';
+import React, { useState, useEffect } from 'react';
+import { View, TouchableOpacity, Image, Text, StyleSheet, Alert, Animated } from 'react-native';
+import { useNavigation, useRoute, useFocusEffect } from '@react-navigation/native';
 
-const BottomNavBar = ({ navigation }) => {
-  const [isDashboard, setIsDashboard] = useState(true);
+const BottomNavBar = () => {
+  const [activeTab, setActiveTab] = useState('Home');
+  const navigation = useNavigation();
+  const route = useRoute();
+  const [scaleValue] = useState(new Animated.Value(1));
+
+  useFocusEffect(
+    React.useCallback(() => {
+      const currentRoute = route.name;
+
+      if (currentRoute === 'Dashboard') {
+        setActiveTab('Home');
+      } else if (currentRoute === 'SearchScreen') {
+        setActiveTab('Search');
+      } else if (currentRoute === 'ProfileScreen') { // Assume there is a ProfileScreen
+        setActiveTab('Profile');
+      }
+    }, [route])
+  );
+
+  const handleTabPress = (tabName, routeName) => {
+    setActiveTab(tabName);
+    navigation.navigate(routeName);
+
+    // Animasi untuk skala ikon
+    Animated.sequence([
+      Animated.timing(scaleValue, { toValue: 1.1, duration: 150, useNativeDriver: true }),
+      Animated.timing(scaleValue, { toValue: 1, duration: 150, useNativeDriver: true }),
+    ]).start();
+  };
 
   const handleProfilPress = () => {
-    Alert.alert('Menu belum tersedia'); // Tampilkan alert ketika icon Profil ditekan
+    Alert.alert('Menu belum tersedia');
   };
 
   return (
     <View style={styles.container}>
       <TouchableOpacity
         style={styles.navItem}
-        onPress={() => {
-          navigation.navigate('Dashboard');
-          setIsDashboard(true);
-        }}
+        onPress={() => handleTabPress('Home', 'Dashboard')}
       >
-        <Image
-          source={isDashboard ? require('../assets/icon/home_active.png') : require('../assets/icon/home_inactive.png')}
-          style={styles.icon}
+        {activeTab === 'Home' && <View style={styles.activeIndicator} />}
+        <Animated.Image
+          source={activeTab === 'Home' ? require('../assets/icon/home_active.png') : require('../assets/icon/home_inactive.png')}
+          style={[
+            styles.icon,
+            activeTab === 'Home' && styles.activeIcon,
+            { transform: [{ scale: activeTab === 'Home' ? scaleValue : 1 }] },
+          ]}
         />
-        <Text style={[styles.text, isDashboard ? { color: '#000', fontWeight: 'bold' } : null]}>Home</Text>
+        <Text style={[styles.text, activeTab === 'Home' && styles.activeText]}>Home</Text>
       </TouchableOpacity>
 
       <TouchableOpacity
         style={styles.navItem}
-        onPress={handleProfilPress} // Menggunakan fungsi handleProfilPress
+        onPress={() => handleTabPress('Search', 'SearchScreen')}
       >
-        <Image
-          source={require('../assets/icon/user.png')}
-          style={styles.icon}
+        {activeTab === 'Search' && <View style={styles.activeIndicator} />}
+        <Animated.Image
+          source={activeTab === 'Search' ? require('../assets/icon/search_active.png') : require('../assets/icon/search_inactive.png')}
+          style={[
+            styles.icon,
+            activeTab === 'Search' && styles.activeIcon,
+            { transform: [{ scale: activeTab === 'Search' ? scaleValue : 1 }] },
+          ]}
         />
-        <Text style={styles.text}>Profil</Text>
+        <Text style={[styles.text, activeTab === 'Search' && styles.activeText]}>Search</Text>
       </TouchableOpacity>
 
-      {/* Add more TouchableOpacity for additional navigation items */}
+      <TouchableOpacity
+        style={styles.navItem}
+        onPress={handleProfilPress}
+      >
+        {activeTab === 'Profile' && <View style={styles.activeIndicator} />}
+        <Animated.Image
+          source={activeTab === 'Profile' ? require('../assets/icon/profile_active.png') : require('../assets/icon/profile_inactive.png')}
+          style={[
+            styles.icon,
+            activeTab === 'Profile' && styles.activeIcon,
+            { transform: [{ scale: activeTab === 'Profile' ? scaleValue : 1 }] },
+          ]}
+        />
+        <Text style={[styles.text, activeTab === 'Profile' && styles.activeText]}>Profile</Text>
+      </TouchableOpacity>
     </View>
   );
 };
@@ -46,26 +95,61 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-around',
     alignItems: 'center',
-    backgroundColor: '#fff',
+    backgroundColor: '#ffffff',
     paddingVertical: 10,
     borderTopWidth: 1,
-    borderTopColor: '#ccc',
+    borderTopColor: '#e0e0e0',
     position: 'absolute',
     bottom: 0,
     left: 0,
     right: 0,
+    height: 70,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 8, // For Android shadow
   },
   navItem: {
     alignItems: 'center',
+    flex: 1,
+    position: 'relative',
   },
   icon: {
-    width: 24,
-    height: 24,
+    width: 28,
+    height: 28,
     marginBottom: 5,
+    tintColor: '#aaa', // Default color for inactive state
+  },
+  activeIcon: {
+    tintColor: '#00C853', // Active color
+    shadowColor: '#00C853',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.4,
+    shadowRadius: 6,
+    elevation: 8,
   },
   text: {
     fontSize: 12,
-    color: '#555',
+    color: '#aaa',
+  },
+  activeText: {
+    color: '#000', // Black color for active state
+    fontWeight: 'bold', // Bold text for active state
+  },
+  activeIndicator: {
+    position: 'absolute',
+    top: -10,
+    width: '60%',
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#00C853', // Green color
+    alignSelf: 'center',
+    shadowColor: '#00C853',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.5,
+    shadowRadius: 4,
+    elevation: 4,
   },
 });
 
