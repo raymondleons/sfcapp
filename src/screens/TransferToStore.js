@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, Image, StyleSheet, ScrollView, TextInput, TouchableOpacity, StatusBar, Alert, ToastAndroid } from 'react-native';
 import axios from 'axios';
-import { Header } from 'react-native-elements';
 import { useNavigation } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -88,16 +87,12 @@ const TransferToStore = () => {
   return (
     <>
       <StatusBar backgroundColor="#33da82" barStyle="light-content" />
-      <Header
-        statusBarProps={{ backgroundColor: '#33da82', barStyle: 'light-content' }}
-        leftComponent={
-          <TouchableOpacity onPress={() => navigation.navigate('Dashboard')}>
-            <Image source={require('../assets/icon/back.png')} style={{ width: 24, height: 24 }} />
-          </TouchableOpacity>
-        }
-        centerComponent={{ text: 'Transfer to Store', style: { color: '#fff', fontSize: 18, fontWeight: 'bold' } }}
-        containerStyle={{ backgroundColor: '#00d163' }}
-      />
+      <View style={styles.headerContainer}>
+        <TouchableOpacity onPress={() => navigation.navigate('Dashboard')} style={styles.backButton}>
+          <Image source={require('../assets/icon/back.png')} style={styles.backIcon} />
+        </TouchableOpacity>
+        <Text style={styles.headerTitle}>Transfer to Store</Text>
+      </View>
       <View style={styles.container}>
         <TextInput
           style={styles.input}
@@ -146,6 +141,24 @@ const TransferToStore = () => {
 };
 
 const styles = StyleSheet.create({
+  headerContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 16,
+    backgroundColor: '#00d163',
+  },
+  backButton: {
+    marginRight: 8, // Atur jarak antara ikon back dan teks
+  },
+  backIcon: {
+    width: 24,
+    height: 24,
+  },
+  headerTitle: {
+    color: '#fff',
+    fontSize: 18,
+    fontWeight: 'bold',
+  },
   container: {
     padding: 16,
   },
