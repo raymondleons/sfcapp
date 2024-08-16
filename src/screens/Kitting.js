@@ -116,10 +116,11 @@ const KittingList = () => {
   };
 
   const renderItem = ({ item }) => (
-    <TouchableOpacity onPress={() => navigation.navigate('KittingDetails', { jobOrder: item.job_order })}>
+    <TouchableOpacity onPress={() => navigation.navigate('KittingDetails', { jobOrder: item.job_order, lotNumber: item.lot_number })}>
       <Card style={styles.card}>
         <Card.Content>
           <Title>{item.job_order}</Title>
+          <Paragraph>Lot Number: {item.lot_number}</Paragraph>
           <Paragraph>Total Parts: {item.totalParts}</Paragraph>
           <Paragraph>Already Scanned: {item.totalEntries}</Paragraph>
           <Paragraph>Status: {item.status_kitting}</Paragraph>
@@ -130,7 +131,7 @@ const KittingList = () => {
 
   return (
     <>
-      <StatusBar backgroundColor="#00d163" barStyle="light-content" />
+      <StatusBar backgroundColor="#33da82" barStyle="light-content" />
       <CustomHeader title="Kitting List" />
       <FlatList
         data={materials}
