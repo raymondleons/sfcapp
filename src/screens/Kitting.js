@@ -1,8 +1,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { View, StyleSheet, FlatList, ActivityIndicator, Alert, TouchableOpacity, StatusBar, Text } from 'react-native';
+import { View, StyleSheet, FlatList, ActivityIndicator, Alert, TouchableOpacity, StatusBar, Text, Image } from 'react-native';
 import { Card, Title, Paragraph } from 'react-native-paper';
 import axios from 'axios';
-import CustomHeader from '../components/CustomHeader'; // Sesuaikan dengan path yang benar
 import { useNavigation } from '@react-navigation/native';
 
 const KittingList = () => {
@@ -16,7 +15,6 @@ const KittingList = () => {
       const response = await axios.get(`http://win-psfc.cei.com.sg:3000/api/bom/${jobOrder}`);
       const qpaData = response.data;
 
-      // Sum the QPA values
       const totalParts = qpaData.reduce((sum, item) => sum + (parseFloat(item.QPA) || 0), 0);
 
       return totalParts;
@@ -31,7 +29,6 @@ const KittingList = () => {
       const response = await axios.get(`http://win-psfc.cei.com.sg:3000/api/material/kitting/scanned/${jobOrder}`);
       const scannedData = response.data;
 
-      // Count the number of scanned items
       const alreadyScanned = scannedData.length;
 
       return alreadyScanned;
@@ -69,7 +66,6 @@ const KittingList = () => {
             const alreadyScanned = await fetchAlreadyScanned(item.job_order);
             const totalEntries = await fetchTotalEntries(item.job_order);
 
-            // Calculate Total Comp. Request
             const totalCompRequest = totalParts * (parseFloat(item.job_issue) || 0);
 
             return { ...item, totalParts, alreadyScanned, totalEntries, totalCompRequest };
@@ -77,7 +73,7 @@ const KittingList = () => {
         );
 
         setMaterials(materialsWithData);
-        setIsEndReached(true); // Set end reached to true to prevent further loading
+        setIsEndReached(true);
       } else {
         console.log('No more materials to load.');
         setIsEndReached(true);
@@ -132,7 +128,12 @@ const KittingList = () => {
   return (
     <>
       <StatusBar backgroundColor="#33da82" barStyle="light-content" />
-      <CustomHeader title="Kitting List" />
+      <View style={styles.header}>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
+          <Image source={require('../assets/icon/back.png')} style={styles.backIcon} />
+        </TouchableOpacity>
+        <Text style={styles.headerTitle}>Kitting List</Text>
+      </View>
       <FlatList
         data={materials}
         renderItem={renderItem}
@@ -150,6 +151,24 @@ const KittingList = () => {
 };
 
 const styles = StyleSheet.create({
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 16,
+    backgroundColor: '#33da82',
+  },
+  backButton: {
+    marginRight: 10, // Mengurangi margin agar lebih dekat dengan teks
+  },
+  backIcon: {
+    width: 24,
+    height: 24,
+  },
+  headerTitle: {
+    color: '#fff',
+    fontSize: 18,
+    fontWeight: 'bold',
+  },
   scrollView: {
     padding: 16,
     backgroundColor: '#f5f5f5',
