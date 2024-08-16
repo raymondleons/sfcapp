@@ -87,8 +87,9 @@ const TransferToStore = () => {
 
   return (
     <>
-      <StatusBar backgroundColor="#00d163" barStyle="light-content" />
+      <StatusBar backgroundColor="#33da82" barStyle="light-content" />
       <Header
+        statusBarProps={{ backgroundColor: '#33da82', barStyle: 'light-content' }}
         leftComponent={
           <TouchableOpacity onPress={() => navigation.navigate('Dashboard')}>
             <Image source={require('../assets/icon/back.png')} style={{ width: 24, height: 24 }} />
@@ -117,6 +118,24 @@ const TransferToStore = () => {
               <Text style={styles.title}>{material.internal_sn}</Text>
             </View>
             <Text style={styles.description}>{material.part_desc}</Text>
+
+            {/* Tambahan kolom untuk informasi material lainnya */}
+            <View style={styles.row}>
+              <Text style={styles.columnTitle}>Part Number:</Text>
+              <Text style={styles.columnValue}>{material.part_number}</Text>
+            </View>
+            <View style={styles.row}>
+              <Text style={styles.columnTitle}>Quantity:</Text>
+              <Text style={styles.columnValue}>{material.qty}</Text>
+            </View>
+            <View style={styles.row}>
+              <Text style={styles.columnTitle}>Location:</Text>
+              <Text style={styles.columnValue}>{material.location}</Text>
+            </View>
+            <View style={styles.row}>
+              <Text style={styles.columnTitle}>Received Date:</Text>
+              <Text style={styles.columnValue}>{material.date_received}</Text>
+            </View>
           </View>
         ) : (
           !isLoading && <Text style={styles.noResultText}>No material found</Text>
@@ -168,6 +187,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    marginBottom: 8, // Tambahkan margin bawah untuk jarak antar kolom
   },
   title: {
     fontSize: 18,
@@ -176,6 +196,16 @@ const styles = StyleSheet.create({
   },
   description: {
     fontSize: 14,
+    color: '#666',
+    marginBottom: 16, // Menambahkan margin bawah di bawah deskripsi
+  },
+  columnTitle: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#333',
+  },
+  columnValue: {
+    fontSize: 16,
     color: '#666',
   },
   noResultText: {
