@@ -104,6 +104,12 @@ const Receiving = () => {
         ))}
         <Text style={styles.endOfContentText}>That's all for now!</Text>
       </ScrollView>
+      <TouchableOpacity 
+        style={styles.addButton} 
+        onPress={() => navigation.navigate('AddNew')} // Navigasi ke halaman AddNew
+      >
+        <Image source={require('../assets/icon/add-new.png')} style={styles.addIcon} />
+      </TouchableOpacity>
       <Modal
         animationType="slide"
         transparent={true}
@@ -208,6 +214,23 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#999',
     marginTop: 10,
+  },
+  addButton: {
+    position: 'absolute',
+    right: 20,
+    bottom: 20,
+    width: 50, // Ukuran lingkaran lebih kecil
+    height: 50, // Ukuran lingkaran lebih kecil
+    backgroundColor: '#00d163',
+    borderRadius: 25, // Pastikan setengah dari width dan height
+    justifyContent: 'center',
+    alignItems: 'center',
+    elevation: 5,
+  },
+  addIcon: {
+    width: 20, // Ukuran ikon lebih kecil
+    height: 20, // Ukuran ikon lebih kecil
+    tintColor: '#fff', // Warna ikon add diubah menjadi putih
   },
   modalOverlay: {
     flex: 1,
