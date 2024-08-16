@@ -1,164 +1,374 @@
 import React, { useState, useEffect } from 'react';
-import { StyleSheet, View, Text, Image, TouchableOpacity } from 'react-native';
+import { View, Text, TextInput, StyleSheet, Image, TouchableOpacity, ScrollView, ToastAndroid, Alert, StatusBar } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import BottomNavBar from '../components/BottomNavbar';
+import BottomNavbar from '../components/BottomNavbar'; // Pastikan path benar
 
 const Dashboard = () => {
-  const navigation = useNavigation();
-  const [userName, setUserName] = useState('');
-  const [badge, setBadge] = useState('');
+    const navigation = useNavigation();
+    const [userName, setUserName] = useState('');
 
-  useEffect(() => {
-    const fetchUserData = async () => {
-      const userData = await AsyncStorage.getItem('user_data');
-      if (userData) {
-        const { user_name, badge } = JSON.parse(userData);
-        setUserName(user_name);
-        setBadge(badge);
-      }
+    useEffect(() => {
+        const fetchUserData = async () => {
+            const userData = await AsyncStorage.getItem('user_data');
+            if (userData) {
+                const { user_name } = JSON.parse(userData);
+                setUserName(user_name);
+            }
+        };
+
+        fetchUserData();
+    }, []);
+
+    const getCurrentGreeting = () => {
+        const currentHour = new Date().getHours();
+        if (currentHour < 12) {
+            return "Good Morning,";
+        } else if (currentHour < 18) {
+            return "Good Afternoon,";
+        } else {
+            return "Good Evening,";
+        }
     };
 
-    fetchUserData();
-  }, []);
+    const handleLogout = async () => {
+        try {
+            await AsyncStorage.clear();
+            ToastAndroid.show('Logout successful!', ToastAndroid.SHORT);
+            navigation.replace('Login');
+        } catch (error) {
+            Alert.alert('Error', 'Failed to log out. Please try again.');
+        }
+    };
 
-  const getCurrentDate = () => {
-    const date = new Date();
-    const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
-    return date.toLocaleDateString('en-US', options);
-  };
+    const handleInactiveIconClick = () => {
+        ToastAndroid.show('Menu belum tersedia', ToastAndroid.SHORT);
+    };
 
-  const currentDate = getCurrentDate();
+    const handleCardPress = (videoUrl, videoTitle) => {
+        navigation.navigate('VideoWebViewScreen', { videoUrl, videoTitle });
+    };
 
-  const handleLogout = async () => {
-    await AsyncStorage.clear();
-    navigation.navigate('Login');
-  };
+    return (
+        <View style={styles.container}>
+            <StatusBar backgroundColor="#33da82" barStyle="light-content" />
+            <ScrollView contentContainerStyle={styles.scrollContainer}>
+                <View style={styles.header}>
+                    <View style={styles.topBar}>
+                        <View style={styles.greetingContainer}>
+                            <Text style={styles.greetingText}>{getCurrentGreeting()}</Text>
+                            <Text style={styles.userNameText}>{userName}</Text>
+                        </View>
+                        <TouchableOpacity style={styles.bellIconContainer} onPress={handleLogout}>
+                            <Image
+                                source={require('../assets/icon/exit.png')}
+                                style={styles.bellIcon}
+                            />
+                        </TouchableOpacity>
+                    </View>
+                    <View style={styles.searchContainer}>
+                        <TouchableOpacity onPress={() => navigation.navigate('SearchScreen')} style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
+                            <Image
+                                source={require('../assets/icon/search.png')}
+                                style={styles.icon}
+                            />
+                            <TextInput
+                                placeholder="Enter the internal number ..."
+                                placeholderTextColor="#B2B2B2"
+                                style={styles.searchInput}
+                                editable={false}
+                            />
+                            <Image
+                                source={require('../assets/icon/scan.png')}
+                                style={styles.icon}
+                            />
+                        </TouchableOpacity>
+                    </View>
+                </View>
+                
+                {/* Slider Icons */}
+                <ScrollView horizontal={true} showsHorizontalScrollIndicator={false} style={styles.iconSliderContainer}>
+                    <TouchableOpacity 
+                        style={[styles.iconItem, { marginLeft: 10 }]}
+                        onPress={() => navigation.navigate('Receiving')}
+                    >
+                        <View style={styles.iconCircle}>
+                            <Image source={require('../assets/icon/receiving.png')} style={styles.sliderIcon} />
+                        </View>
+                        <Text style={[styles.iconText, styles.greenText]}>Receiving</Text>
+                    </TouchableOpacity>
+                    
+                    <TouchableOpacity 
+                        style={styles.iconItem} 
+                        onPress={() => navigation.navigate('Kitting')}
+                    >
+                        <View style={styles.iconCircle}>
+                            <Image source={require('../assets/icon/kitting.png')} style={styles.sliderIcon} />
+                        </View>
+                        <Text style={[styles.iconText, styles.greenText]}>Kitting</Text>
+                    </TouchableOpacity>
+                    
+                    <TouchableOpacity 
+                        style={styles.iconItem} 
+                        onPress={() => navigation.navigate('TransferToStore')}
+                    >
+                        <View style={styles.iconCircle}>
+                            <Image source={require('../assets/icon/transfer.png')} style={styles.sliderIcon} />
+                        </View>
+                        <Text style={[styles.iconText, styles.greenText]}>Transfer</Text>
+                    </TouchableOpacity>
 
-  const handleReceivingPress = () => {
-    navigation.navigate('Receiving');
-  };
+                    <TouchableOpacity 
+                        style={styles.iconItem} 
+                        onPress={() => navigation.navigate('CheckStock')}
+                    >
+                        <View style={styles.iconCircle}>
+                            <Image source={require('../assets/icon/in-stock.png')} style={styles.sliderIcon} />
+                        </View>
+                        <Text style={[styles.iconText, styles.greenText]}>Check Stock</Text>
+                    </TouchableOpacity>
+                    
+                    {/* Preparation Icon (Inactive) */}
+                    <TouchableOpacity 
+                        style={styles.iconItem} 
+                        onPress={handleInactiveIconClick}
+                    >
+                        <View style={[styles.iconCircle, styles.inactiveIcon]}>
+                            <Image source={require('../assets/icon/preparation.png')} style={styles.sliderIcon} />
+                        </View>
+                        <Text style={[styles.iconText, styles.inactiveText]}>Preparation</Text>
+                    </TouchableOpacity>
+                    
+                    {/* Shortage Icon (Inactive) */}
+                    <TouchableOpacity 
+                        style={styles.iconItem} 
+                        onPress={handleInactiveIconClick}
+                    >
+                        <View style={[styles.iconCircle, styles.inactiveIcon]}>
+                            <Image source={require('../assets/icon/shortage.png')} style={styles.sliderIcon} />
+                        </View>
+                        <Text style={[styles.iconText, styles.inactiveText]}>Shortage</Text>
+                    </TouchableOpacity>
+                </ScrollView>
 
-  const handleTransferPress = () => {
-    navigation.navigate('TransferToStore');
-  };
+                {/* Tutorial Section */}
+                <View style={styles.tutorialContainer}>
+                    <Text style={styles.tutorialTitle}>Tutorial</Text>
+                    <TouchableOpacity
+                        style={styles.tutorialCard}
+                        onPress={() => handleCardPress('http://10.64.3.1/repo/tutorial/tutorial-store.mp4', 'Tutorial Cara Menginput Barang Masuk')}
+                    >
+                        <Image
+                            source={require('../assets/tutorial/tutorial-store.png')}
+                            style={styles.tutorialImage}
+                        />
+                        <View style={styles.tutorialTextContainer}>
+                            <Text style={styles.tutorialTextTitle}>Tutorial Cara Menginput Barang Masuk 📦</Text>
+                            <Text style={styles.tutorialTextSubtitle}>Yuk! Nonton video ini untuk kamu yang belum tau caranya menginput barang masuk ke Store.</Text>
+                        </View>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                        style={styles.tutorialCard}
+                        onPress={() => handleCardPress('http://10.64.3.1/repo/tutorial/tutorial-kitting.mp4', 'Tutorial Melakukan Kitting Barang')}
+                    >
+                        <Image
+                            source={require('../assets/tutorial/tutorial-kitting.png')}
+                            style={styles.tutorialImage}
+                        />
+                        <View style={styles.tutorialTextContainer}>
+                            <Text style={styles.tutorialTextTitle}>Tutorial Melakukan Kitting Barang 🛒</Text>
+                            <Text style={styles.tutorialTextSubtitle}>Sekarang waktunya kamu melakukan Kitting barang dengan baik. Yuk! Nonton video ini dengan lengkap.</Text>
+                        </View>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                        style={styles.tutorialCard}
+                        onPress={() => handleCardPress('http://10.64.3.1/repo/tutorial/tutorial-iqc.mp4', 'Tutorial Melakukan Pengecekan Barang')}
+                    >
+                        <Image
+                            source={require('../assets/tutorial/tutorial-iqc.png')}
+                            style={styles.tutorialImage}
+                        />
+                        <View style={styles.tutorialTextContainer}>
+                            <Text style={styles.tutorialTextTitle}>Tutorial Melakukan Pengecekan Barang 🛠️</Text>
+                            <Text style={styles.tutorialTextSubtitle}>Sekarang waktunya kamu melakukan pengecekan barang dengan baik. Yuk! Nonton video ini dengan lengkap.</Text>
+                        </View>
+                    </TouchableOpacity>
+                </View>
 
-  const handleKitting = () => {
-    navigation.navigate('Kitting');
-  };
-
-  return (
-    <View style={styles.container}>
-      <View style={styles.leftContainer}>
-        <Text style={styles.dateText}>{currentDate}</Text>
-        <Text style={styles.greetingText}>Hi, {userName}</Text>
-      </View>
-      <View style={styles.centerContainer}>
-        <View style={styles.boxRow}>
-          <TouchableOpacity onPress={handleReceivingPress} style={styles.boxContainer}>
-            <Image source={require('../assets/icon/receiving.png')} style={styles.boxIcon} />
-            <Text style={styles.boxText}>Receiving</Text>
-          </TouchableOpacity>
-          <TouchableOpacity onPress={handleTransferPress} style={styles.boxContainer}>
-            <Image source={require('../assets/icon/transfer.png')} style={styles.boxIcon} />
-            <Text style={styles.boxText}>Transfer to Store</Text>
-          </TouchableOpacity>
+                {/* Footer */}
+                <View style={styles.footer}>
+                    <Text style={styles.footerText}>That's all for now!</Text>
+                </View>
+            </ScrollView>
+            <BottomNavbar navigation={navigation} />
         </View>
-        <View style={styles.boxRow}>
-                <TouchableOpacity onPress={handleKitting} style={styles.boxContainer}>
-                    <Image source={require('../assets/icon/kitting.png')} style={styles.boxIcon} />
-                    <Text style={styles.boxText}>Kitting</Text>
-                </TouchableOpacity>
-          <View style={[styles.boxContainer, styles.inactiveBox]}>
-            <Image source={require('../assets/icon/preparation.png')} style={styles.boxIcon} />
-            <Text style={[styles.boxText, styles.inactiveText]}>Preparation</Text>
-          </View>
-        </View>
-      </View>
-      <TouchableOpacity onPress={handleLogout} style={styles.rightContainer}>
-        <Image source={require('../assets/icon/logout.png')} style={styles.logoutIcon} />
-      </TouchableOpacity>
-      <BottomNavBar navigation={navigation} />
-    </View>
-  );
+    );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 20,
-  },
-  leftContainer: {
-    alignItems: 'center',
-  },
-  centerContainer: {
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  rightContainer: {
-    position: 'absolute',
-    top: 20,
-    right: 20,
-  },
-  dateText: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    marginBottom: 10,
-  },
-  greetingText: {
-    fontSize: 18,
-    marginBottom: 20,
-  },
-  logoutIcon: {
-    width: 30,
-    height: 30,
-    resizeMode: 'contain',
-  },
-  boxRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  boxContainer: {
-    backgroundColor: '#fff',
-    width: 120,
-    height: 120,
-    marginLeft: 20,
-    marginRight: 20,
-    borderRadius: 10,
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 2,
+    container: {
+        flex: 1,
+        backgroundColor: '#f5f5f5',
     },
-    shadowOpacity: 0.25,
-    shadowRadius: 3.84,
-    elevation: 5,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 20,
-  },
-  inactiveBox: {
-    backgroundColor: '#f3f4f6',
-    opacity: 0.5,
-  },
-  boxIcon: {
-    width: 60,
-    height: 60,
-    resizeMode: 'contain',
-  },
-  boxText: {
-    marginTop: 10,
-    fontSize: 16,
-    color: '#6b7280',
-    fontWeight: 'bold',
-    textAlign: 'center',
-  },
-  inactiveText: {
-    color: '#cbd5e1',
-  },
+    scrollContainer: {
+        paddingBottom: 50, // Ensures content is scrollable and footer is visible
+    },
+    header: {
+        backgroundColor: '#00d163', // Warna hijau
+        paddingVertical: 20,
+        paddingHorizontal: 20,
+        borderBottomLeftRadius: 25,
+        borderBottomRightRadius: 25,
+        marginBottom: 20, // Added margin for spacing
+    },
+    topBar: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginBottom: 20,
+    },
+    greetingContainer: {
+        flexDirection: 'column',
+        alignItems: 'flex-start',
+    },
+    greetingText: {
+        color: '#ffffff',
+        fontSize: 20,
+        fontWeight: 'normal',
+    },
+    userNameText: {
+        color: '#ffffff',
+        fontSize: 18,
+        fontWeight: '500',
+        marginTop: 5,
+    },
+    bellIconContainer: {
+        padding: 10,
+        borderRadius: 50,
+        backgroundColor: '#ffffff20',
+    },
+    bellIcon: {
+        width: 30,
+        height: 30,
+    },
+    searchContainer: {
+        backgroundColor: '#ffffff',
+        borderRadius: 30,
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 20,
+        paddingVertical: 12,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 3 },
+        shadowOpacity: 0.2,
+        shadowRadius: 5,
+        elevation: 5,
+    },
+    searchInput: {
+        flex: 1,
+        marginLeft: 10,
+        color: '#333333',
+        fontSize: 16,
+        paddingVertical: 5,
+    },
+    icon: {
+        width: 24,
+        height: 24,
+        resizeMode: 'contain',
+    },
+    iconSliderContainer: {
+        marginTop: 20,
+        paddingHorizontal: 10,
+        marginBottom: 20, // Added margin for spacing
+    },
+    iconItem: {
+        alignItems: 'center',
+        marginRight: 25,
+    },
+    iconCircle: {
+        width: 70,
+        height: 70,
+        borderRadius: 35,
+        backgroundColor: '#ffffff',
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginBottom: 10,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.1,
+        shadowRadius: 5,
+        elevation: 3,
+    },
+    sliderIcon: {
+        width: 40,
+        height: 40,
+        resizeMode: 'contain',
+    },
+    iconText: {
+        color: '#333',
+        fontSize: 14,
+        fontWeight: '500',
+    },
+    greenText: {
+        color: '#686D76', // Warna hijau
+    },
+    inactiveIcon: {
+        backgroundColor: '#e0e0e0', // Warna abu-abu untuk ikon yang dinonaktifkan
+    },
+    inactiveText: {
+        color: '#b0b0b0', // Warna abu-abu untuk teks yang dinonaktifkan
+    },
+    tutorialContainer: {
+        marginTop: 20,
+        paddingHorizontal: 20,
+        marginBottom: 20, // Added margin for spacing
+    },
+    tutorialTitle: {
+        fontSize: 20,
+        fontWeight: 'bold',
+        marginBottom: 10,
+        color: '#333',
+    },
+    tutorialCard: {
+        backgroundColor: '#ffffff',
+        borderRadius: 15,
+        padding: 0, // Removed padding to allow the image to be full frame
+        marginBottom: 20, // Added margin for spacing
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.1,
+        shadowRadius: 5,
+        elevation: 3,
+        overflow: 'hidden', // Ensures the image fits within the card's borders
+    },
+    tutorialImage: {
+        width: '100%',
+        height: 200, // Increased height for full effect
+        resizeMode: 'cover', // Ensures the image covers the full area of the card
+    },
+    tutorialTextContainer: {
+        padding: 15, // Added padding for the text below the image
+    },
+    tutorialTextTitle: {
+        fontSize: 16,
+        fontWeight: 'bold',
+        color: '#333',
+        marginBottom: 5,
+    },
+    tutorialTextSubtitle: {
+        fontSize: 14,
+        color: '#666',
+    },
+    footer: {
+        paddingHorizontal: 20,
+        paddingVertical: 30,
+        alignItems: 'center',
+        marginTop: 20, // Ensure some space above the footer
+    },
+    footerText: {
+        fontSize: 16,
+        color: '#B4B4B8',
+    },
 });
 
 export default Dashboard;
