@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, TouchableOpacity, Image, Text, StyleSheet, ToastAndroid, Animated } from 'react-native';
+import { View, TouchableOpacity, Image, Text, StyleSheet, Animated } from 'react-native';
 import { useNavigation, useRoute, useFocusEffect } from '@react-navigation/native';
 
 const BottomNavBar = () => {
@@ -16,7 +16,7 @@ const BottomNavBar = () => {
         setActiveTab('Home');
       } else if (currentRoute === 'SearchScreen') {
         setActiveTab('Search');
-      } else if (currentRoute === 'ProfileScreen') { // Assume there is a ProfileScreen
+      } else if (currentRoute === 'Profile') { // Pastikan ada ProfileScreen
         setActiveTab('Profile');
       }
     }, [route])
@@ -31,10 +31,6 @@ const BottomNavBar = () => {
       Animated.timing(scaleValue, { toValue: 1.1, duration: 150, useNativeDriver: true }),
       Animated.timing(scaleValue, { toValue: 1, duration: 150, useNativeDriver: true }),
     ]).start();
-  };
-
-  const handleProfilPress = () => {
-    ToastAndroid.show('Menu belum tersedia', ToastAndroid.SHORT);
   };
 
   return (
@@ -52,7 +48,7 @@ const BottomNavBar = () => {
             { transform: [{ scale: activeTab === 'Home' ? scaleValue : 1 }] },
           ]}
         />
-        <Text style={[styles.text, activeTab === 'Home' && styles.activeText]}>Home</Text>
+        <Text style={[styles.text, activeTab === 'Home' && styles.activeText]}>Beranda</Text>
       </TouchableOpacity>
 
       <TouchableOpacity
@@ -68,12 +64,12 @@ const BottomNavBar = () => {
             { transform: [{ scale: activeTab === 'Search' ? scaleValue : 1 }] },
           ]}
         />
-        <Text style={[styles.text, activeTab === 'Search' && styles.activeText]}>Search</Text>
+        <Text style={[styles.text, activeTab === 'Search' && styles.activeText]}>Pencarian</Text>
       </TouchableOpacity>
 
       <TouchableOpacity
         style={styles.navItem}
-        onPress={handleProfilPress} // Menggunakan handleProfilPress untuk menampilkan Toast
+        onPress={() => handleTabPress('Profile', 'Profile')} // Navigasi ke ProfileScreen
       >
         {activeTab === 'Profile' && <View style={styles.activeIndicator} />}
         <Animated.Image
@@ -84,7 +80,7 @@ const BottomNavBar = () => {
             { transform: [{ scale: activeTab === 'Profile' ? scaleValue : 1 }] },
           ]}
         />
-        <Text style={[styles.text, activeTab === 'Profile' && styles.activeText]}>Profile</Text>
+        <Text style={[styles.text, activeTab === 'Profile' && styles.activeText]}>Akun</Text>
       </TouchableOpacity>
     </View>
   );
