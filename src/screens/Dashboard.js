@@ -6,14 +6,23 @@ import BottomNavbar from '../components/BottomNavbar'; // Pastikan path benar
 
 const Dashboard = () => {
     const navigation = useNavigation();
-    const [userName, setUserName] = useState('');
+    const [userData, setUserData] = useState({
+        user_name: '',
+        badge: '',
+        email: '',
+        phone: '',
+    });
 
     useEffect(() => {
         const fetchUserData = async () => {
-            const userData = await AsyncStorage.getItem('user_data');
-            if (userData) {
-                const { user_name } = JSON.parse(userData);
-                setUserName(user_name);
+            try {
+                const data = await AsyncStorage.getItem('user_data');
+                if (data) {
+                    const parsedData = JSON.parse(data);
+                    setUserData(parsedData);
+                }
+            } catch (error) {
+                console.error('Error fetching user data:', error);
             }
         };
 
@@ -23,11 +32,11 @@ const Dashboard = () => {
     const getCurrentGreeting = () => {
         const currentHour = new Date().getHours();
         if (currentHour < 12) {
-            return "Good Morning,";
+            return "Selamat pagi! 🫰";
         } else if (currentHour < 18) {
-            return "Good Afternoon,";
+            return "Selamat sore! 💪";
         } else {
-            return "Good Evening,";
+            return "Selamat malam! 🥳";
         }
     };
 
@@ -52,12 +61,14 @@ const Dashboard = () => {
     return (
         <View style={styles.container}>
             <StatusBar backgroundColor="#33da82" barStyle="light-content" />
-            <ScrollView contentContainerStyle={styles.scrollContainer}>
+            
+            {/* Sticky Header */}
+            <View style={styles.stickyHeader}>
                 <View style={styles.header}>
                     <View style={styles.topBar}>
                         <View style={styles.greetingContainer}>
                             <Text style={styles.greetingText}>{getCurrentGreeting()}</Text>
-                            <Text style={styles.userNameText}>{userName}</Text>
+                            <Text style={styles.userNameText}>{userData.user_name}</Text>
                         </View>
                         <TouchableOpacity style={styles.bellIconContainer} onPress={handleLogout}>
                             <Image
@@ -66,25 +77,30 @@ const Dashboard = () => {
                             />
                         </TouchableOpacity>
                     </View>
-                    <View style={styles.searchContainer}>
-                        <TouchableOpacity onPress={() => navigation.navigate('SearchScreen')} style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
-                            <Image
-                                source={require('../assets/icon/search.png')}
-                                style={styles.icon}
-                            />
-                            <TextInput
-                                placeholder="Enter the internal number ..."
-                                placeholderTextColor="#B2B2B2"
-                                style={styles.searchInput}
-                                editable={false}
-                            />
-                            <Image
-                                source={require('../assets/icon/scan.png')}
-                                style={styles.icon}
-                            />
-                        </TouchableOpacity>
-                    </View>
                 </View>
+                <View style={styles.searchContainer}>
+                    <TouchableOpacity onPress={() => navigation.navigate('SearchScreen')} style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
+                        <Image
+                            source={require('../assets/icon/search.png')}
+                            style={styles.icon}
+                        />
+                        <TextInput
+                            placeholder="Masukkan nomor internal disini ..."
+                            placeholderTextColor="#B2B2B2"
+                            style={styles.searchInput}
+                            editable={false}
+                        />
+                        <Image
+                            source={require('../assets/icon/qr-code.png')}
+                            style={styles.icon}
+                        />
+                    </TouchableOpacity>
+                </View>
+            </View>
+
+            <ScrollView contentContainerStyle={styles.scrollContainer}>
+                {/* Spacer to account for sticky header */}
+                <View style={styles.stickyHeaderSpacer}></View>
                 
                 {/* Slider Icons */}
                 <ScrollView horizontal={true} showsHorizontalScrollIndicator={false} style={styles.iconSliderContainer}>
@@ -197,7 +213,7 @@ const Dashboard = () => {
 
                 {/* Footer */}
                 <View style={styles.footer}>
-                    <Text style={styles.footerText}>That's all for now!</Text>
+                    <Text style={styles.footerText}>Itu aja untuk sekarang!</Text>
                 </View>
             </ScrollView>
             <BottomNavbar navigation={navigation} />
@@ -213,13 +229,23 @@ const styles = StyleSheet.create({
     scrollContainer: {
         paddingBottom: 50, // Ensures content is scrollable and footer is visible
     },
+    stickyHeader: {
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        right: 0,
+        zIndex: 10,
+        backgroundColor: '#00d163', // Background hijau
+        paddingBottom: 10,
+        borderBottomLeftRadius: 25, 
+        borderBottomRightRadius: 25,
+    },
+    stickyHeaderSpacer: {
+        height: 160, // Height of the sticky header
+    },
     header: {
-        backgroundColor: '#00d163', // Warna hijau
         paddingVertical: 20,
         paddingHorizontal: 20,
-        borderBottomLeftRadius: 25,
-        borderBottomRightRadius: 25,
-        marginBottom: 20, // Added margin for spacing
     },
     topBar: {
         flexDirection: 'row',
@@ -239,7 +265,7 @@ const styles = StyleSheet.create({
     userNameText: {
         color: '#ffffff',
         fontSize: 18,
-        fontWeight: '500',
+        fontWeight: 'bold',
         marginTop: 5,
     },
     bellIconContainer: {
@@ -252,6 +278,9 @@ const styles = StyleSheet.create({
         height: 30,
     },
     searchContainer: {
+        marginTop: -20,
+        marginHorizontal: 20,
+        marginBottom: 5, // Menambahkan margin bawah
         backgroundColor: '#ffffff',
         borderRadius: 30,
         flexDirection: 'row',
@@ -284,6 +313,7 @@ const styles = StyleSheet.create({
     iconItem: {
         alignItems: 'center',
         marginRight: 25,
+        marginTop: 10,
     },
     iconCircle: {
         width: 70,
