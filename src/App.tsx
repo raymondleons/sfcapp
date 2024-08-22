@@ -9,13 +9,23 @@ import AddNew from './screens/AddNew';
 import TransferToStore from './screens/TransferToStore';
 import Kitting from './screens/Kitting';
 import KittingDetails from './screens/KittingDetails';
+import CheckStock from './screens/CheckStock';
+import SearchScreen from './screens/SearchScreen';
+import VideoWebViewScreen from './screens/VideoWebViewScreen';
+import Profile from './screens/Profile';
 
 const Stack = createStackNavigator();
 
 function App() {
   return (
     <NavigationContainer>
-      <Stack.Navigator initialRouteName="Splash" screenOptions={{ headerShown: false }}>
+      <Stack.Navigator
+        initialRouteName="Splash"
+        screenOptions={{
+          headerShown: false,
+          animationEnabled: false,  // Menonaktifkan animasi transisi
+        }}
+      >
         <Stack.Screen name="Splash" component={SplashScreen} />
         <Stack.Screen name="Login" component={Login} />
         <Stack.Screen name="Dashboard" component={Dashboard} />
@@ -24,6 +34,10 @@ function App() {
         <Stack.Screen name="TransferToStore" component={TransferToStore} />
         <Stack.Screen name="Kitting" component={Kitting} />
         <Stack.Screen name="KittingDetails" component={KittingDetails} />
+        <Stack.Screen name="CheckStock" component={CheckStock} />
+        <Stack.Screen name="SearchScreen" component={SearchScreen} />
+        <Stack.Screen name="VideoWebViewScreen" component={VideoWebViewScreen} />
+        <Stack.Screen name="Profile" component={Profile} />
       </Stack.Navigator>
     </NavigationContainer>
   );
