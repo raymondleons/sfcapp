@@ -3,6 +3,24 @@ import { View, Text, Image, StyleSheet, ScrollView, RefreshControl, Alert, Toast
 import axios from 'axios';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import RNPrint from 'react-native-print'; // Import RNPrint for printing
+import { Buffer } from 'buffer'; // Import Buffer from the buffer library for barcode conversion
+
+const getBarcodeBase64 = async (text) => {
+  try {
+    const response = await axios.get(`https://bwipjs-api.metafloor.com/?bcid=code128&text=${text}&scale=2&height=8&includetext=false`, { responseType: 'arraybuffer' });
+    if (response.status === 200) {
+      const base64 = Buffer.from(response.data, 'binary').toString('base64');
+      return `data:image/png;base64,${base64}`;
+    } else {
+      console.error('Error generating barcode, status code:', response.status);
+      return null;
+    }
+  } catch (error) {
+    console.error('Error generating barcode:', error);
+    return null;
+  }
+};
 
 const Receiving = () => {
   const [materials, setMaterials] = useState([]);
@@ -64,6 +82,90 @@ const Receiving = () => {
   const closeModal = () => {
     setSelectedMaterial(null);
     setModalVisible(false);
+  };
+
+  const handlePrintLabel = async () => {
+    if (!selectedMaterial) return;
+
+    const barcodeBase64 = await getBarcodeBase64(selectedMaterial.internal_sn);
+    if (!barcodeBase64) {
+      Alert.alert('Error', 'Failed to generate barcode. Please try again.');
+      return;
+    }
+
+    const html = `
+      <html>
+        <head>
+          <style>
+            body {
+              font-size: 10px;
+            }
+            .barcode {
+              width: 150px;
+              height: 20px;
+            }
+            h6 {
+              margin: 0;
+              padding: 5px;
+              font-size: 15px;
+              color: #fff;
+              background-color: #00CED1;
+            }
+            .small-text {
+              font-size: 15px;
+            }
+          </style>
+        </head>
+        <body>
+          <table width="100%" cellpadding="0" cellspacing="0">
+            <tr>
+              <td width="100%" style="background-color:#00CED1;"><h6><b>MAIN STORE [PTST]</b></h6></td>
+              <td width="20%"></td>
+            </tr>
+            <tr>
+              <td class="small-text" style="padding-top:2px;">Label Internal: ${selectedMaterial.internal_sn}</td>
+              <td></td>
+            </tr>
+            <tr>
+              <td colspan="2" class="small-text" style="padding-top:2px;"><img src="${barcodeBase64}" class="barcode" /><br/></td>
+            </tr>
+            <tr>
+              <td class="small-text" style="padding-top:2px;">P/N: ${selectedMaterial.part_number}</td>
+              <td></td>
+            </tr>
+            <tr>
+              <td colspan="2" class="small-text" style="padding-top:2px;"><img src="${barcodeBase64}" class="barcode" /><br/></td>
+            </tr>
+            <tr>
+              <td class="small-text" style="padding-top:2px;">PO: ${selectedMaterial.po}</td>
+              <td></td>
+            </tr>
+            <tr>
+              <td class="small-text" style="padding-top:2px;">
+                <span style="margin-right: 40px;">RT: ${selectedMaterial.receipt_traveller}</span>
+                Qty: ${selectedMaterial.qty_received}
+              </td>
+              <td></td>
+            </tr>
+            <tr>
+              <td class="small-text" style="padding-top:2px;">Location: ${selectedMaterial.location_rack}</td>
+              <td></td>
+            </tr>
+            <tr>
+              <td colspan="2" class="small-text" style="padding-top:2px;">${selectedMaterial.part_desc}</td>
+            </tr>
+          </table>
+        </body>
+      </html>
+    `;
+
+    try {
+      await RNPrint.print({ html });
+      closeModal();
+    } catch (error) {
+      console.error('Printing Error:', error);
+      Alert.alert('Error', 'Failed to print label. Please try again.');
+    }
   };
 
   const confirmDeleteMaterial = () => {
@@ -151,7 +253,7 @@ const Receiving = () => {
       >
         <TouchableOpacity style={styles.modalOverlay} onPress={closeModal}>
           <View style={styles.modalContainer}>
-            <TouchableOpacity style={styles.modalButton}>
+            <TouchableOpacity style={styles.modalButton} onPress={handlePrintLabel}>
               <Text style={styles.modalButtonText}>Print Label</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.modalButton}>
@@ -240,7 +342,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   moreIcon: {
-    width: 18, // Ukuran ikon lebih kecil
+    width: 18,
     height: 18,
   },
   date: {
@@ -252,18 +354,18 @@ const styles = StyleSheet.create({
     position: 'absolute',
     right: 20,
     bottom: 20,
-    width: 50, // Ukuran lingkaran lebih kecil
-    height: 50, // Ukuran lingkaran lebih kecil
+    width: 50,
+    height: 50,
     backgroundColor: '#00d163',
-    borderRadius: 25, // Pastikan setengah dari width dan height
+    borderRadius: 25,
     justifyContent: 'center',
     alignItems: 'center',
     elevation: 5,
   },
   addIcon: {
-    width: 20, // Ukuran ikon lebih kecil
-    height: 20, // Ukuran ikon lebih kecil
-    tintColor: '#fff', // Warna ikon add diubah menjadi putih
+    width: 20,
+    height: 20,
+    tintColor: '#fff',
   },
   modalOverlay: {
     flex: 1,
