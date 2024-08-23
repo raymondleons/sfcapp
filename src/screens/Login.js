@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { StyleSheet, SafeAreaView, View, Image, Text, TouchableOpacity, TextInput, Alert, ToastAndroid } from 'react-native';
+import { StyleSheet, SafeAreaView, View, Image, Text, TouchableOpacity, TextInput, Alert, ToastAndroid, StatusBar } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { useNavigation } from '@react-navigation/native';
 import axios from 'axios';
@@ -54,6 +54,7 @@ const Login = () => {
 
     return (
         <SafeAreaView style={{ flex: 1, backgroundColor: '#E8F4ED' }}>
+            <StatusBar backgroundColor="#33da82" barStyle="light-content" />
             <View style={styles.container}>
                 <KeyboardAwareScrollView>
                     <View style={styles.header}>
