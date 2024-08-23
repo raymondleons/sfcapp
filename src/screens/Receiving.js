@@ -22,6 +22,21 @@ const getBarcodeBase64 = async (text) => {
   }
 };
 
+const getPartNumber = async (partId) => {
+  try {
+    const response = await axios.get(`http://win-psfc.cei.com.sg:3000/api/material/master/part_id/${partId}`);
+    if (response.data && response.data.part_number) {
+      return response.data.part_number;
+    } else {
+      console.error('Part number not found for part ID:', partId);
+      return 'Unknown';
+    }
+  } catch (error) {
+    console.error('Error fetching part number:', error);
+    return 'Error';
+  }
+};
+
 const Receiving = () => {
   const [materials, setMaterials] = useState([]);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -50,7 +65,11 @@ const Receiving = () => {
       const response = await axios.get(`http://win-psfc.cei.com.sg:3000/api/material?badge=${badge}`);
       const data = response.data;
       if (Array.isArray(data)) {
-        setMaterials(data.sort((a, b) => b.id_received - a.id_received));
+        const materialsWithPartNumbers = await Promise.all(data.map(async (material) => {
+          const part_number = await getPartNumber(material.part_id);
+          return { ...material, part_number };
+        }));
+        setMaterials(materialsWithPartNumbers.sort((a, b) => b.id_received - a.id_received));
       } else {
         console.error('Data received is not an array:', data);
         Alert.alert('Error', 'Failed to fetch data. Please try again later.');
