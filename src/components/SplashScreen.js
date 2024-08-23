@@ -15,7 +15,7 @@ const SplashScreen = ({ navigation }) => {
                 source={require('../assets/images/aem_logo.png')}
                 style={styles.image}
             />
-            <Text style={styles.footerText}>V0.0.1</Text>
+            <Text style={styles.footerText}>V1.0.0</Text>
         </View>
     );
 };
