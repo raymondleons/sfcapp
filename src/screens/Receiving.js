@@ -66,6 +66,39 @@ const Receiving = () => {
     setModalVisible(false);
   };
 
+  const confirmDeleteMaterial = () => {
+    Alert.alert(
+      "Confirm Deletion",
+      "Are you sure you want to delete this item?",
+      [
+        {
+          text: "No",
+          onPress: () => console.log("Deletion canceled"),
+          style: "cancel"
+        },
+        {
+          text: "Yes",
+          onPress: () => deleteMaterial()
+        }
+      ],
+      { cancelable: true }
+    );
+  };
+
+  const deleteMaterial = async () => {
+    if (!selectedMaterial) return;
+
+    try {
+      await axios.delete(`http://win-psfc.cei.com.sg:3000/api/material/${selectedMaterial.id_received}`);
+      setMaterials((prevMaterials) => prevMaterials.filter((material) => material.id_received !== selectedMaterial.id_received));
+      closeModal();
+      ToastAndroid.show('Delete successful!', ToastAndroid.SHORT);
+    } catch (error) {
+      console.error('Error deleting material:', error);
+      Alert.alert('Error', 'Failed to delete material. Please try again later.');
+    }
+  };
+
   return (
     <>
       <StatusBar backgroundColor="#33da82" barStyle="light-content" />
@@ -85,7 +118,7 @@ const Receiving = () => {
         }
       >
         {materials.map((material, index) => (
-          <View key={index} style={[styles.card, index === 0 ? { marginTop: 20 } : null]}>
+          <View key={material.id_received} style={[styles.card, index === 0 ? { marginTop: 20 } : null]}>
             <Image source={{ uri: material.gambar ? 'http://10.64.3.1/SFC/PTST.Batam/' + material.gambar : '../assets/images/no_preview.png' }} style={styles.gambar} />
             <View style={styles.content}>
               <View style={styles.row}>
@@ -94,7 +127,7 @@ const Receiving = () => {
                   <Image source={require('../assets/icon/more.png')} style={styles.moreIcon} />
                 </TouchableOpacity>
               </View>
-              <Text style={styles.partNumber}>Part Number: {material.part_desc}</Text>
+              <Text style={styles.partNumber}>Part Number: {material.part_number}</Text>
               <Text style={styles.description}>Description: {material.part_desc}</Text>
               <Text style={styles.details}>Quantity: {material.qty_received}</Text>
               <Text style={styles.details}>Location: {material.location_rack}</Text>
@@ -102,7 +135,7 @@ const Receiving = () => {
             </View>
           </View>
         ))}
-        <Text style={styles.endOfContentText}>That's all for now!</Text>
+        <Text style={styles.endOfContentText}>Itu aja untuk sekarang!</Text>
       </ScrollView>
       <TouchableOpacity 
         style={styles.addButton} 
@@ -124,7 +157,7 @@ const Receiving = () => {
             <TouchableOpacity style={styles.modalButton}>
               <Text style={[styles.modalButtonText, styles.editButtonText]}>Edit</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.modalButton}>
+            <TouchableOpacity style={styles.modalButton} onPress={confirmDeleteMaterial}>
               <Text style={[styles.modalButtonText, styles.deleteButtonText]}>Delete</Text>
             </TouchableOpacity>
           </View>
