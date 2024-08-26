@@ -48,7 +48,7 @@ const BottomNavBar = () => {
             { transform: [{ scale: activeTab === 'Home' ? scaleValue : 1 }] },
           ]}
         />
-        <Text style={[styles.text, activeTab === 'Home' && styles.activeText]}>Beranda</Text>
+        <Text style={[styles.text, activeTab === 'Home' && styles.activeText]}>Home</Text>
       </TouchableOpacity>
 
       <TouchableOpacity
@@ -64,7 +64,7 @@ const BottomNavBar = () => {
             { transform: [{ scale: activeTab === 'Search' ? scaleValue : 1 }] },
           ]}
         />
-        <Text style={[styles.text, activeTab === 'Search' && styles.activeText]}>Pencarian</Text>
+        <Text style={[styles.text, activeTab === 'Search' && styles.activeText]}>Search</Text>
       </TouchableOpacity>
 
       <TouchableOpacity
@@ -80,7 +80,7 @@ const BottomNavBar = () => {
             { transform: [{ scale: activeTab === 'Profile' ? scaleValue : 1 }] },
           ]}
         />
-        <Text style={[styles.text, activeTab === 'Profile' && styles.activeText]}>Akun</Text>
+        <Text style={[styles.text, activeTab === 'Profile' && styles.activeText]}>Account</Text>
       </TouchableOpacity>
     </View>
   );
