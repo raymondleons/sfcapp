@@ -155,7 +155,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     padding: 16,
-    backgroundColor: '#33da82',
+    backgroundColor: '#00d163',
   },
   backButton: {
     marginRight: 10, // Mengurangi margin agar lebih dekat dengan teks
