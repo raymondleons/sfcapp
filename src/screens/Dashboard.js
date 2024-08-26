@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, TextInput, StyleSheet, Image, TouchableOpacity, ScrollView, ToastAndroid, Alert, StatusBar } from 'react-native';
+import { View, Text, TextInput, StyleSheet, Image, TouchableOpacity, ScrollView, ToastAndroid, Alert, StatusBar, ActivityIndicator } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import BottomNavbar from '../components/BottomNavbar'; // Pastikan path benar
+import BottomNavbar from '../components/BottomNavbar';
 
 const Dashboard = () => {
     const navigation = useNavigation();
@@ -12,6 +12,8 @@ const Dashboard = () => {
         email: '',
         phone: '',
     });
+    const [materials, setMaterials] = useState([]);
+    const [loading, setLoading] = useState(true);
 
     useEffect(() => {
         const fetchUserData = async () => {
@@ -20,6 +22,7 @@ const Dashboard = () => {
                 if (data) {
                     const parsedData = JSON.parse(data);
                     setUserData(parsedData);
+                    fetchMaterialData(parsedData.badge);
                 }
             } catch (error) {
                 console.error('Error fetching user data:', error);
@@ -29,22 +32,59 @@ const Dashboard = () => {
         fetchUserData();
     }, []);
 
+    const fetchMaterialData = async (badge) => {
+        try {
+            const response = await fetch(`http://win-psfc.cei.com.sg:3000/api/material?badge=${badge}`);
+            let data = await response.json();
+
+            // Sort data based on date_received and time_received
+            data = data.sort((a, b) => {
+                const dateA = new Date(`${a.date_received} ${a.time_received}`);
+                const dateB = new Date(`${b.date_received} ${b.time_received}`);
+                return dateB - dateA;
+            });
+
+            setMaterials(data);
+        } catch (error) {
+            console.error('Error fetching materials:', error);
+        } finally {
+            setLoading(false);
+        }
+    };
+
     const getCurrentGreeting = () => {
         const currentHour = new Date().getHours();
         if (currentHour < 12) {
-            return "Selamat pagi! 🫰";
+            return "Good morning! 🫰";
         } else if (currentHour < 18) {
-            return "Selamat sore! 💪";
+            return "Good afternoon! 💪";
         } else {
-            return "Selamat malam! 🥳";
+            return "Good night! 🥳";
         }
     };
 
     const handleLogout = async () => {
         try {
-            await AsyncStorage.clear();
-            ToastAndroid.show('Logout successful!', ToastAndroid.SHORT);
-            navigation.replace('Login');
+            Alert.alert(
+                'Logout',
+                'Are you sure you want to logout?',
+                [
+                    {
+                        text: 'Cancel',
+                        style: 'cancel',
+                    },
+                    {
+                        text: 'Logout',
+                        onPress: async () => {
+                            await AsyncStorage.clear();
+                            ToastAndroid.show('Logout successful!', ToastAndroid.SHORT);
+                            navigation.replace('Login');
+                        },
+                        style: 'destructive',
+                    },
+                ],
+                { cancelable: false }
+            );
         } catch (error) {
             Alert.alert('Error', 'Failed to log out. Please try again.');
         }
@@ -62,7 +102,6 @@ const Dashboard = () => {
         <View style={styles.container}>
             <StatusBar backgroundColor="#33da82" barStyle="light-content" />
             
-            {/* Sticky Header */}
             <View style={styles.stickyHeader}>
                 <View style={styles.header}>
                     <View style={styles.topBar}>
@@ -85,7 +124,7 @@ const Dashboard = () => {
                             style={styles.icon}
                         />
                         <TextInput
-                            placeholder="Masukkan nomor internal disini ..."
+                            placeholder="Enter internal number here..."
                             placeholderTextColor="#B2B2B2"
                             style={styles.searchInput}
                             editable={false}
@@ -99,10 +138,8 @@ const Dashboard = () => {
             </View>
 
             <ScrollView contentContainerStyle={styles.scrollContainer}>
-                {/* Spacer to account for sticky header */}
                 <View style={styles.stickyHeaderSpacer}></View>
-                
-                {/* Slider Icons */}
+
                 <ScrollView horizontal={true} showsHorizontalScrollIndicator={false} style={styles.iconSliderContainer}>
                     <TouchableOpacity 
                         style={[styles.iconItem, { marginLeft: 10 }]}
@@ -144,7 +181,6 @@ const Dashboard = () => {
                         <Text style={[styles.iconText, styles.greenText]}>Check Stock</Text>
                     </TouchableOpacity>
                     
-                    {/* Preparation Icon (Inactive) */}
                     <TouchableOpacity 
                         style={styles.iconItem} 
                         onPress={handleInactiveIconClick}
@@ -155,7 +191,6 @@ const Dashboard = () => {
                         <Text style={[styles.iconText, styles.inactiveText]}>Preparation</Text>
                     </TouchableOpacity>
                     
-                    {/* Shortage Icon (Inactive) */}
                     <TouchableOpacity 
                         style={styles.iconItem} 
                         onPress={handleInactiveIconClick}
@@ -166,8 +201,47 @@ const Dashboard = () => {
                         <Text style={[styles.iconText, styles.inactiveText]}>Shortage</Text>
                     </TouchableOpacity>
                 </ScrollView>
+                
+               {/* Material Cards */}
+<View style={styles.materialsContainer}>
+    <Text style={styles.materialsTitle}>Recents</Text>
+    {loading ? (
+        <ActivityIndicator size="large" color="#00d163" />
+    ) : (
+        materials.length > 0 ? (
+            materials
+                .sort((a, b) => {
+                    const dateA = new Date(`${a.date_received} ${a.time_received}`);
+                    const dateB = new Date(`${b.date_received} ${b.time_received}`);
+                    return dateB - dateA;
+                })
+                .map((material) => (
+                    <View key={material.id} style={styles.materialCard}>
+                        <Image
+                            source={{ uri: `http://10.64.3.1/SFC/PTST.Batam/${material.gambar}` }} // gambar dengan URL yang diinginkan
+                            style={styles.materialImage}
+                        />
+                        <View style={styles.materialTextContainer}>
+                            <Text style={styles.materialTitle}>{material.internal_sn}</Text>
+                            <Text style={styles.materialSubtitle}>{material.part_desc}</Text>
+                        </View>
+                        <TouchableOpacity style={styles.moreOptionsContainer}>
+                            <Image
+                                source={require('../assets/icon/more-option.png')}
+                                style={styles.moreOptionsIcon}
+                            />
+                        </TouchableOpacity>
+                    </View>
+                ))
+        ) : (
+            <View style={styles.noDataContainer}>
+                <Text style={styles.noDataText}>No data available</Text>
+            </View>
+        )
+    )}
+</View>
 
-                {/* Tutorial Section */}
+
                 <View style={styles.tutorialContainer}>
                     <Text style={styles.tutorialTitle}>Tutorial</Text>
                     <TouchableOpacity
@@ -211,9 +285,8 @@ const Dashboard = () => {
                     </TouchableOpacity>
                 </View>
 
-                {/* Footer */}
                 <View style={styles.footer}>
-                    <Text style={styles.footerText}>Itu aja untuk sekarang!</Text>
+                    <Text style={styles.footerText}>That's all for now!</Text>
                 </View>
             </ScrollView>
             <BottomNavbar navigation={navigation} />
@@ -222,12 +295,13 @@ const Dashboard = () => {
 };
 
 const styles = StyleSheet.create({
+    // Existing styles remain unchanged
     container: {
         flex: 1,
         backgroundColor: '#f5f5f5',
     },
     scrollContainer: {
-        paddingBottom: 50, // Ensures content is scrollable and footer is visible
+        paddingBottom: 50,
     },
     stickyHeader: {
         position: 'absolute',
@@ -235,13 +309,13 @@ const styles = StyleSheet.create({
         left: 0,
         right: 0,
         zIndex: 10,
-        backgroundColor: '#00d163', // Background hijau
+        backgroundColor: '#00d163',
         paddingBottom: 10,
         borderBottomLeftRadius: 25, 
         borderBottomRightRadius: 25,
     },
     stickyHeaderSpacer: {
-        height: 160, // Height of the sticky header
+        height: 160,
     },
     header: {
         paddingVertical: 20,
@@ -260,7 +334,6 @@ const styles = StyleSheet.create({
     greetingText: {
         color: '#ffffff',
         fontSize: 20,
-        fontWeight: 'normal',
     },
     userNameText: {
         color: '#ffffff',
@@ -280,7 +353,7 @@ const styles = StyleSheet.create({
     searchContainer: {
         marginTop: -20,
         marginHorizontal: 20,
-        marginBottom: 5, // Menambahkan margin bawah
+        marginBottom: 5,
         backgroundColor: '#ffffff',
         borderRadius: 30,
         flexDirection: 'row',
@@ -308,7 +381,7 @@ const styles = StyleSheet.create({
     iconSliderContainer: {
         marginTop: 20,
         paddingHorizontal: 10,
-        marginBottom: 20, // Added margin for spacing
+        marginBottom: 20,
     },
     iconItem: {
         alignItems: 'center',
@@ -340,18 +413,79 @@ const styles = StyleSheet.create({
         fontWeight: '500',
     },
     greenText: {
-        color: '#686D76', // Warna hijau
+        color: '#686D76',
     },
     inactiveIcon: {
-        backgroundColor: '#e0e0e0', // Warna abu-abu untuk ikon yang dinonaktifkan
+        backgroundColor: '#e0e0e0',
     },
     inactiveText: {
-        color: '#b0b0b0', // Warna abu-abu untuk teks yang dinonaktifkan
+        color: '#b0b0b0',
+    },
+    materialsContainer: {
+        paddingHorizontal: 20,
+        marginBottom: 20,
+        marginTop: 20,
+    },
+    materialsTitle: {
+        fontSize: 18,
+        fontWeight: 'bold',
+        marginBottom: 10,
+        color: '#333',
+    },
+    materialCard: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#ffffff',
+        borderRadius: 15,
+        padding: 15,
+        marginBottom: 10,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.1,
+        shadowRadius: 5,
+        elevation: 3,
+    },
+    materialImage: {
+        width: 60,
+        height: 60,
+        borderRadius: 10,
+        marginRight: 15,
+        resizeMode: 'cover',
+    },
+    materialTextContainer: {
+        flex: 1,
+    },
+    materialTitle: {
+        fontSize: 16,
+        fontWeight: 'bold',
+        color: '#333',
+    },
+    materialSubtitle: {
+        fontSize: 14,
+        color: '#666',
+        marginTop: 5,
+    },
+    moreOptionsContainer: {
+        padding: 10,
+    },
+    moreOptionsIcon: {
+        width: 20,
+        height: 20,
+        resizeMode: 'contain',
+    },
+    noDataContainer: {
+        alignItems: 'center',
+        paddingVertical: 50,
+    },
+    noDataText: {
+        fontSize: 18,
+        color: '#666',
+        fontStyle: 'italic',
     },
     tutorialContainer: {
         marginTop: 20,
         paddingHorizontal: 20,
-        marginBottom: 20, // Added margin for spacing
+        marginBottom: 20,
     },
     tutorialTitle: {
         fontSize: 20,
@@ -362,22 +496,22 @@ const styles = StyleSheet.create({
     tutorialCard: {
         backgroundColor: '#ffffff',
         borderRadius: 15,
-        padding: 0, // Removed padding to allow the image to be full frame
-        marginBottom: 20, // Added margin for spacing
+        padding: 0,
+        marginBottom: 20,
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.1,
         shadowRadius: 5,
         elevation: 3,
-        overflow: 'hidden', // Ensures the image fits within the card's borders
+        overflow: 'hidden',
     },
     tutorialImage: {
         width: '100%',
-        height: 200, // Increased height for full effect
-        resizeMode: 'cover', // Ensures the image covers the full area of the card
+        height: 200,
+        resizeMode: 'cover',
     },
     tutorialTextContainer: {
-        padding: 15, // Added padding for the text below the image
+        padding: 15,
     },
     tutorialTextTitle: {
         fontSize: 16,
@@ -393,7 +527,7 @@ const styles = StyleSheet.create({
         paddingHorizontal: 20,
         paddingVertical: 30,
         alignItems: 'center',
-        marginTop: 20, // Ensure some space above the footer
+        marginTop: 20,
     },
     footerText: {
         fontSize: 16,
