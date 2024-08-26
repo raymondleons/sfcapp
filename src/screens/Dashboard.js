@@ -173,7 +173,7 @@ const Dashboard = () => {
 
                     <TouchableOpacity 
                         style={styles.iconItem} 
-                        onPress={() => navigation.navigate('CheckStock')}
+                        onPress={() => navigation.navigate('SearchScreen')}
                     >
                         <View style={styles.iconCircle}>
                             <Image source={require('../assets/icon/in-stock.png')} style={styles.sliderIcon} />
