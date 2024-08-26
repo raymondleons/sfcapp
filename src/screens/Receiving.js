@@ -6,6 +6,20 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import RNPrint from 'react-native-print'; // Import RNPrint for printing
 import { Buffer } from 'buffer'; // Import Buffer from the buffer library for barcode conversion
 
+// Define the SkeletonPlaceholder component
+const SkeletonPlaceholder = () => (
+  <View style={styles.skeletonCard}>
+    <View style={styles.skeletonImage} />
+    <View style={styles.skeletonContent}>
+      <View style={styles.skeletonTitle} />
+      <View style={styles.skeletonLine} />
+      <View style={styles.skeletonLine} />
+      <View style={styles.skeletonLine} />
+      <View style={styles.skeletonDate} />
+    </View>
+  </View>
+);
+
 const getBarcodeBase64 = async (text) => {
   try {
     const response = await axios.get(`https://bwipjs-api.metafloor.com/?bcid=code128&text=${text}&scale=2&height=8&includetext=false`, { responseType: 'arraybuffer' });
@@ -40,6 +54,7 @@ const getPartNumber = async (partId) => {
 const Receiving = () => {
   const [materials, setMaterials] = useState([]);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [loading, setLoading] = useState(true); // Loading state
   const [modalVisible, setModalVisible] = useState(false);
   const [selectedMaterial, setSelectedMaterial] = useState(null);
   const [badge, setBadge] = useState(null);
@@ -79,6 +94,7 @@ const Receiving = () => {
       Alert.alert('Error', 'Failed to fetch data. Please try again later.');
     } finally {
       setIsRefreshing(false);
+      setLoading(false); // Set loading to false when data is fetched
     }
   };
 
@@ -238,24 +254,32 @@ const Receiving = () => {
           />
         }
       >
-        {materials.map((material, index) => (
-          <View key={material.id_received} style={[styles.card, index === 0 ? { marginTop: 20 } : null]}>
-            <Image source={{ uri: material.gambar ? 'http://10.64.3.1/SFC/PTST.Batam/' + material.gambar : '../assets/images/no_preview.png' }} style={styles.gambar} />
-            <View style={styles.content}>
-              <View style={styles.row}>
-                <Text style={styles.title}>{material.internal_sn}</Text>
-                <TouchableOpacity onPress={() => openModal(material)}>
-                  <Image source={require('../assets/icon/more.png')} style={styles.moreIcon} />
-                </TouchableOpacity>
+        {loading ? (
+          <>
+            <SkeletonPlaceholder />
+            <SkeletonPlaceholder />
+            <SkeletonPlaceholder />
+          </>
+        ) : (
+          materials.map((material, index) => (
+            <View key={material.id_received} style={[styles.card, index === 0 ? { marginTop: 20 } : null]}>
+              <Image source={{ uri: material.gambar ? 'http://10.64.3.1/SFC/PTST.Batam/' + material.gambar : '../assets/images/no_preview.png' }} style={styles.gambar} />
+              <View style={styles.content}>
+                <View style={styles.row}>
+                  <Text style={styles.title}>{material.internal_sn}</Text>
+                  <TouchableOpacity onPress={() => openModal(material)}>
+                    <Image source={require('../assets/icon/more.png')} style={styles.moreIcon} />
+                  </TouchableOpacity>
+                </View>
+                <Text style={styles.partNumber}>Part Number: {material.part_number}</Text>
+                <Text style={styles.description}>Description: {material.part_desc}</Text>
+                <Text style={styles.details}>Quantity: {material.qty_received}</Text>
+                <Text style={styles.details}>Location: {material.location_rack}</Text>
+                <Text style={styles.date}>{new Date(material.received_date).toLocaleDateString()}</Text>
               </View>
-              <Text style={styles.partNumber}>Part Number: {material.part_number}</Text>
-              <Text style={styles.description}>Description: {material.part_desc}</Text>
-              <Text style={styles.details}>Quantity: {material.qty_received}</Text>
-              <Text style={styles.details}>Location: {material.location_rack}</Text>
-              <Text style={styles.date}>{new Date(material.received_date).toLocaleDateString()}</Text>
             </View>
-          </View>
-        ))}
+          ))
+        )}
         <Text style={styles.endOfContentText}>That's all for now!</Text>
       </ScrollView>
       <TouchableOpacity 
@@ -421,6 +445,51 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#B6BBC4',
     padding: 20,
+  },
+  skeletonCard: {
+    backgroundColor: '#e0e0e0',
+    borderRadius: 15,
+    padding: 0,
+    marginBottom: 20,
+    marginHorizontal: 16,
+    shadowColor: '#000',
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
+    shadowOpacity: 0.25,
+    shadowRadius: 3.84,
+    elevation: 5,
+    overflow: 'hidden',
+  },
+  skeletonImage: {
+    width: '100%',
+    height: 200,
+    backgroundColor: '#c0c0c0',
+  },
+  skeletonContent: {
+    padding: 16,
+  },
+  skeletonTitle: {
+    width: '60%',
+    height: 18,
+    backgroundColor: '#c0c0c0',
+    borderRadius: 4,
+    marginBottom: 8,
+  },
+  skeletonLine: {
+    width: '100%',
+    height: 14,
+    backgroundColor: '#c0c0c0',
+    borderRadius: 4,
+    marginBottom: 5,
+  },
+  skeletonDate: {
+    width: '40%',
+    height: 12,
+    backgroundColor: '#c0c0c0',
+    borderRadius: 4,
+    marginTop: 10,
   },
 });
 
