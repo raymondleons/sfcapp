@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, TextInput, StyleSheet, Image, TouchableOpacity, ScrollView, ToastAndroid, Alert, StatusBar, ActivityIndicator } from 'react-native';
+import { View, Text, TextInput, StyleSheet, Image, TouchableOpacity, ScrollView, ToastAndroid, Alert, StatusBar } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import BottomNavbar from '../components/BottomNavbar';
@@ -13,7 +13,10 @@ const Dashboard = () => {
         phone: '',
     });
     const [materials, setMaterials] = useState([]);
-    const [loading, setLoading] = useState(true);
+    const [materialShortage, setMaterialShortage] = useState([]);
+    const [loading, setLoading] = useState(true);  // Set to true initially for skeleton loading
+    const [page, setPage] = useState(1);  // Current page
+    const [hasMore, setHasMore] = useState(true);  // To check if more data is available
 
     useEffect(() => {
         const fetchUserData = async () => {
@@ -22,7 +25,8 @@ const Dashboard = () => {
                 if (data) {
                     const parsedData = JSON.parse(data);
                     setUserData(parsedData);
-                    fetchMaterialData(parsedData.badge);
+                    fetchMaterialShortageData();
+                    fetchMaterialData(parsedData.badge, page);  // Fetch data for the current page
                 }
             } catch (error) {
                 console.error('Error fetching user data:', error);
@@ -30,25 +34,39 @@ const Dashboard = () => {
         };
 
         fetchUserData();
-    }, []);
+    }, [page]);
 
-    const fetchMaterialData = async (badge) => {
+    const fetchMaterialData = async (badge, page) => {
         try {
-            const response = await fetch(`http://win-psfc.cei.com.sg:3000/api/material?badge=${badge}`);
+            const response = await fetch(`http://win-psfc.cei.com.sg:3000/api/material?badge=${badge}&page=${page}&limit=10`); // Limit data per page
             let data = await response.json();
 
-            // Sort data based on date_received and time_received
-            data = data.sort((a, b) => {
-                const dateA = new Date(`${a.date_received} ${a.time_received}`);
-                const dateB = new Date(`${b.date_received} ${b.time_received}`);
-                return dateB - dateA;
-            });
+            if (data.length === 0) {
+                setHasMore(false); // Set hasMore to false if no more data
+            } else {
+                // Sort data based on date_received and time_received
+                data = data.sort((a, b) => {
+                    const dateA = new Date(`${a.date_received} ${a.time_received}`);
+                    const dateB = new Date(`${b.date_received} ${b.time_received}`);
+                    return dateB - dateA;
+                });
 
-            setMaterials(data);
+                setMaterials((prevMaterials) => [...prevMaterials, ...data]); // Append new data to existing materials
+            }
         } catch (error) {
             console.error('Error fetching materials:', error);
         } finally {
-            setLoading(false);
+            setLoading(false); // Menghentikan loading ketika data sudah diambil
+        }
+    };
+
+    const fetchMaterialShortageData = async () => {
+        try {
+            const response = await fetch(`http://win-psfc.cei.com.sg:3000/api/material/material-shortage/older-than-7-days`);
+            const data = await response.json();
+            setMaterialShortage(data.slice(0, 3)); // Hanya menampilkan 3 data pertama
+        } catch (error) {
+            console.error('Error fetching material shortage data:', error);
         }
     };
 
@@ -90,6 +108,12 @@ const Dashboard = () => {
         }
     };
 
+    const handleLoadMore = () => {
+        if (hasMore) {
+            setPage((prevPage) => prevPage + 1);
+        }
+    };
+
     const handleInactiveIconClick = () => {
         ToastAndroid.show('Menu belum tersedia', ToastAndroid.SHORT);
     };
@@ -97,6 +121,16 @@ const Dashboard = () => {
     const handleCardPress = (videoUrl, videoTitle) => {
         navigation.navigate('VideoWebViewScreen', { videoUrl, videoTitle });
     };
+
+    const SkeletonPlaceholder = () => (
+        <View style={styles.skeletonCard}>
+            <View style={styles.skeletonImage} />
+            <View style={styles.skeletonTextContainer}>
+                <View style={styles.skeletonTitle} />
+                <View style={styles.skeletonSubtitle} />
+            </View>
+        </View>
+    );
 
     return (
         <View style={styles.container}>
@@ -137,7 +171,16 @@ const Dashboard = () => {
                 </View>
             </View>
 
-            <ScrollView contentContainerStyle={styles.scrollContainer}>
+            <ScrollView 
+                contentContainerStyle={styles.scrollContainer}
+                onScroll={({ nativeEvent }) => {
+                    const paddingToBottom = 20;
+                    if (nativeEvent.layoutMeasurement.height + nativeEvent.contentOffset.y >= nativeEvent.contentSize.height - paddingToBottom) {
+                        if (!loading) handleLoadMore();  // Load more data only if not already loading
+                    }
+                }}
+                scrollEventThrottle={400} // Adjust the scroll event throttle for performance
+            >
                 <View style={styles.stickyHeaderSpacer}></View>
 
                 <ScrollView horizontal={true} showsHorizontalScrollIndicator={false} style={styles.iconSliderContainer}>
@@ -201,47 +244,80 @@ const Dashboard = () => {
                         <Text style={[styles.iconText, styles.inactiveText]}>Shortage</Text>
                     </TouchableOpacity>
                 </ScrollView>
-                
-               {/* Material Cards */}
-<View style={styles.materialsContainer}>
-    <Text style={styles.materialsTitle}>Recents</Text>
-    {loading ? (
-        <ActivityIndicator size="large" color="#00d163" />
-    ) : (
-        materials.length > 0 ? (
-            materials
-                .sort((a, b) => {
-                    const dateA = new Date(`${a.date_received} ${a.time_received}`);
-                    const dateB = new Date(`${b.date_received} ${b.time_received}`);
-                    return dateB - dateA;
-                })
-                .map((material) => (
-                    <View key={material.id} style={styles.materialCard}>
-                        <Image
-                            source={{ uri: `http://10.64.3.1/SFC/PTST.Batam/${material.gambar}` }} // gambar dengan URL yang diinginkan
-                            style={styles.materialImage}
-                        />
-                        <View style={styles.materialTextContainer}>
-                            <Text style={styles.materialTitle}>{material.internal_sn}</Text>
-                            <Text style={styles.materialSubtitle}>{material.part_desc}</Text>
-                        </View>
-                        <TouchableOpacity style={styles.moreOptionsContainer}>
-                            <Image
-                                source={require('../assets/icon/more-option.png')}
-                                style={styles.moreOptionsIcon}
-                            />
+
+                {/* Material Shortage Section */}
+                <View style={styles.materialsContainer}>
+                    <View style={styles.materialsHeader}>
+                        <Text style={styles.materialsTitle}>Material Shortage</Text>
+                        <TouchableOpacity onPress={() => navigation.navigate('MaterialShortageScreen')}>
+                            <Text style={styles.seeAllText}>See All</Text>
                         </TouchableOpacity>
                     </View>
-                ))
-        ) : (
-            <View style={styles.noDataContainer}>
-                <Text style={styles.noDataText}>No data available</Text>
-            </View>
-        )
-    )}
-</View>
+                    {loading ? (
+                        <>
+                            <SkeletonPlaceholder />
+                            <SkeletonPlaceholder />
+                            <SkeletonPlaceholder />
+                        </>
+                    ) : materialShortage.length > 0 ? (
+                        materialShortage.map((material) => (
+                            <TouchableOpacity key={material.id} style={styles.materialCard} activeOpacity={0.8}>
+                                <View style={styles.square}>
+                                    <Image
+                                        source={require('../assets/icon/part.png')}
+                                        style={styles.squareIcon}
+                                    />
+                                </View>
+                                <View style={styles.materialTextContainer}>
+                                    <Text style={styles.materialTitle}>{material.part_number}</Text>
+                                    <Text style={styles.materialSubtitle}>{material.part_desc}</Text>
+                                    <Text style={styles.materialDate}>Missed on: {material.date_missed}</Text>
+                                </View>
+                            </TouchableOpacity>
+                        ))
+                    ) : (
+                        <View style={styles.noDataContainer}>
+                            <Text style={styles.noDataText}>No recent shortages</Text>
+                        </View>
+                    )}
+                </View>
 
+                {/* Recent Materials Section */}
+                <View style={styles.materialsContainer}>
+                    <Text style={styles.materialsTitle}>Recents</Text>
+                    {loading ? (
+                        <>
+                            <SkeletonPlaceholder />
+                            <SkeletonPlaceholder />
+                            <SkeletonPlaceholder />
+                        </>
+                    ) : materials.length > 0 ? (
+                        materials.map((material) => (
+                            <View key={material.id} style={styles.materialCard}>
+                                <Image
+                                    source={{ uri: `http://10.64.3.1/SFC/PTST.Batam/${material.gambar}` }}
+                                    style={styles.materialImage}
+                                />
+                                <View style={styles.materialTextContainer}>
+                                    <Text style={styles.materialTitle}>{material.internal_sn}</Text>
+                                    <Text style={styles.materialSubtitle}>{material.part_desc}</Text>
+                                </View>
+                                <TouchableOpacity style={styles.moreOptionsContainer}>
+                                    <Image
+                                        source={require('../assets/icon/more-option.png')}
+                                        style={styles.moreOptionsIcon}
+                                    />
+                                </TouchableOpacity>
+                            </View>
+                        ))
+                    ) : (
+                        <View style={styles.noDataContainer}>
+                            <Text style={styles.noDataText}>No data available</Text>
+                        </View>
+                    )}
+                </View>
 
+                {/* Tutorial Section */}
                 <View style={styles.tutorialContainer}>
                     <Text style={styles.tutorialTitle}>Tutorial</Text>
                     <TouchableOpacity
@@ -295,7 +371,6 @@ const Dashboard = () => {
 };
 
 const styles = StyleSheet.create({
-    // Existing styles remain unchanged
     container: {
         flex: 1,
         backgroundColor: '#f5f5f5',
@@ -426,11 +501,20 @@ const styles = StyleSheet.create({
         marginBottom: 20,
         marginTop: 20,
     },
+    materialsHeader: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginBottom: 10,
+    },
     materialsTitle: {
         fontSize: 18,
         fontWeight: 'bold',
-        marginBottom: 10,
         color: '#333',
+    },
+    seeAllText: {
+        fontSize: 16,
+        color: '#00d163',
     },
     materialCard: {
         flexDirection: 'row',
@@ -444,13 +528,25 @@ const styles = StyleSheet.create({
         shadowOpacity: 0.1,
         shadowRadius: 5,
         elevation: 3,
+        transform: [{ scale: 1 }],
+        transition: 'transform 0.2s',
     },
-    materialImage: {
-        width: 60,
-        height: 60,
-        borderRadius: 10,
+    materialCardPressed: {
+        transform: [{ scale: 0.98 }],
+    },
+    square: {
+        width: 40,
+        height: 40,
         marginRight: 15,
-        resizeMode: 'cover',
+        borderRadius: 10,
+        justifyContent: 'center',
+        alignItems: 'center',
+        backgroundColor: '#00d163',
+    },
+    squareIcon: {
+        width: 30,
+        height: 30,
+        resizeMode: 'contain',
     },
     materialTextContainer: {
         flex: 1,
@@ -465,6 +561,11 @@ const styles = StyleSheet.create({
         color: '#666',
         marginTop: 5,
     },
+    materialDate: {
+        fontSize: 12,
+        color: '#888',
+        marginTop: 5,
+    },
     moreOptionsContainer: {
         padding: 10,
     },
@@ -472,6 +573,13 @@ const styles = StyleSheet.create({
         width: 20,
         height: 20,
         resizeMode: 'contain',
+    },
+    materialImage: {
+        width: 60,
+        height: 60,
+        borderRadius: 10,
+        marginRight: 15,
+        resizeMode: 'cover',
     },
     noDataContainer: {
         alignItems: 'center',
@@ -481,6 +589,38 @@ const styles = StyleSheet.create({
         fontSize: 18,
         color: '#666',
         fontStyle: 'italic',
+    },
+    skeletonCard: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#e0e0e0',
+        borderRadius: 15,
+        padding: 15,
+        marginBottom: 10,
+        opacity: 0.7,
+    },
+    skeletonImage: {
+        width: 60,
+        height: 60,
+        borderRadius: 10,
+        backgroundColor: '#c0c0c0',
+        marginRight: 15,
+    },
+    skeletonTextContainer: {
+        flex: 1,
+    },
+    skeletonTitle: {
+        width: '50%',
+        height: 20,
+        backgroundColor: '#c0c0c0',
+        marginBottom: 10,
+        borderRadius: 5,
+    },
+    skeletonSubtitle: {
+        width: '80%',
+        height: 20,
+        backgroundColor: '#c0c0c0',
+        borderRadius: 5,
     },
     tutorialContainer: {
         marginTop: 20,
