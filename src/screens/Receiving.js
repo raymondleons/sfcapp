@@ -256,7 +256,7 @@ const Receiving = () => {
             </View>
           </View>
         ))}
-        <Text style={styles.endOfContentText}>Itu aja untuk sekarang!</Text>
+        <Text style={styles.endOfContentText}>That's all for now!</Text>
       </ScrollView>
       <TouchableOpacity 
         style={styles.addButton} 
