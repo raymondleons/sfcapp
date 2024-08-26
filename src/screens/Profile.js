@@ -1,17 +1,23 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, Image, StyleSheet, TouchableOpacity, ScrollView, StatusBar, Alert, ToastAndroid } from 'react-native';
+import { View, Text, Image, StyleSheet, TouchableOpacity, ScrollView, StatusBar, ToastAndroid, Alert } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import BottomNavBar from '../components/BottomNavbar';
+import BottomNavbar from '../components/BottomNavbar'; // Sesuaikan path dengan lokasi BottomNavbar Anda
 
 const Profile = () => {
   const navigation = useNavigation();
   const [userData, setUserData] = useState({
-    user_name: '',
+    user_name: 'No Data',
     badge: '',
-    email: '',
+    email: 'no.data@aem.com.sg',
     company: 'PT Surya Teknologi Batam',
   });
+
+  const getInitials = (name) => {
+    const nameParts = name.split(' ');
+    const initials = nameParts[0][0] + (nameParts.length > 1 ? nameParts[nameParts.length - 1][0] : '');
+    return initials.toUpperCase();
+  };
 
   useEffect(() => {
     const fetchUserData = async () => {
@@ -19,11 +25,9 @@ const Profile = () => {
         const data = await AsyncStorage.getItem('user_data');
         if (data) {
           const parsedData = JSON.parse(data);
-          const email = generateEmail(parsedData.user_name);
           setUserData({
-            user_name: parsedData.user_name,
-            badge: parsedData.badge,
-            email: email,
+            ...parsedData,
+            email: parsedData.email || generateEmail(parsedData.user_name),
             company: parsedData.company || 'PT Surya Teknologi Batam',
           });
         }
@@ -43,6 +47,16 @@ const Profile = () => {
     return `${firstName}.${lastName}@aem.com.sg`;
   };
 
+  const handleMenuPress = () => {
+    ToastAndroid.showWithGravityAndOffset(
+      'Menu belum tersedia',
+      ToastAndroid.SHORT,
+      ToastAndroid.BOTTOM,
+      0,
+      200
+    );
+  };
+
   const handleLogout = async () => {
     try {
       Alert.alert(
@@ -56,7 +70,12 @@ const Profile = () => {
           {
             text: 'Logout',
             onPress: async () => {
+              // Hapus semua data di AsyncStorage
               await AsyncStorage.clear();
+
+              // Hapus data lain yang terkait, seperti token, cookies, atau cache di sini.
+              // Jika Anda menggunakan pustaka seperti `react-native-cookies`, Anda dapat memanggil fungsi seperti `clearAll()`.
+
               ToastAndroid.showWithGravityAndOffset(
                 'Logout Success!',
                 ToastAndroid.LONG,
@@ -77,71 +96,85 @@ const Profile = () => {
     }
   };
 
-  const handleEditPress = () => {
-    ToastAndroid.showWithGravityAndOffset(
-      'Fitur belum tersedia',
-      ToastAndroid.SHORT,
-      ToastAndroid.BOTTOM,
-      0,
-      200
-    );
-  };
-
   return (
     <>
-      <StatusBar backgroundColor="#00d163" barStyle="light-content" />
+      <StatusBar backgroundColor="#33da82" barStyle="light-content" />
       <ScrollView contentContainerStyle={styles.container}>
-        <View style={styles.profileHeader}>
+        <View style={styles.header}>
+          <Text style={styles.headerTitle}>Akun</Text>
+        </View>
+        <View style={styles.profileContainer}>
           <View style={styles.profileInfo}>
             <View style={styles.profileImageWrapper}>
-              <Image
-                source={{ uri: 'https://example.com/profile-pic.jpg' }}
-                style={styles.profileImage}
-              />
+              <View style={styles.initialsContainer}>
+                <Text style={styles.initialsText}>{getInitials(userData.user_name)}</Text>
+              </View>
             </View>
-            <View style={styles.profileDetails}>
-              <Text style={styles.name}>{userData.user_name}</Text>
-              <Text style={styles.email}>{userData.email}</Text>
-              <Text style={styles.company}>{userData.company}</Text>
+            <View style={styles.profileTextContainer}>
+              <Text style={styles.profileName}>{userData.user_name}</Text>
+              <Text style={styles.profileEmail}>{userData.email}</Text>
+              <Text style={styles.profileBadge}>Store Area</Text>
             </View>
-            <TouchableOpacity onPress={handleEditPress}>
-              <Image source={require('../assets/icon/edit.png')} style={styles.editIcon} />
-            </TouchableOpacity>
           </View>
         </View>
 
-        <View style={styles.profileSection}>
-          <Text style={styles.sectionTitle}>Pengaturan Akun</Text>
-          <TouchableOpacity style={styles.sectionItem}>
-            <View style={styles.sectionIcon}>
-              <Image source={require('../assets/icon/question.png')} style={styles.icon} />
+        <Text style={styles.sectionTitle}>Umum</Text>
+
+        <View style={styles.settingsSection}>
+          <TouchableOpacity style={styles.sectionItem} onPress={handleMenuPress}>
+            <Image source={require('../assets/icon/settings.png')} style={styles.icon} />
+            <View style={styles.sectionTextWrapper}>
+              <Text style={styles.sectionText}>Pengaturan</Text>
+              <Text style={styles.sectionSubText}>Dapatkan pengaturan yang anda butuhkan disini</Text>
             </View>
-            <View style={styles.sectionContent}>
-              <Text style={styles.sectionText}>Pusat Bantuan</Text>
-              <Text style={styles.sectionSubText}>Cek riwayat & aktivitas aktif</Text>
-            </View>
-            <Image source={require('../assets/icon/arrow.png')} style={styles.arrowIcon} />
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.sectionItem}>
-            <View style={styles.sectionIcon}>
-              <Image source={require('../assets/icon/subscription.png')} style={styles.icon} />
+          <TouchableOpacity style={styles.sectionItem} onPress={handleMenuPress}>
+            <Image source={require('../assets/icon/security.png')} style={styles.icon} />
+            <View style={styles.sectionTextWrapper}>
+              <Text style={styles.sectionText}>Pengaturan Keamanan</Text>
+              <Text style={styles.sectionSubText}>Lihat dan atur pengaturan keamanan</Text>
             </View>
-            <View style={styles.sectionContent}>
-              <Text style={styles.sectionText}>Langgananku</Text>
-              <View style={styles.newBadge}>
-                <Text style={styles.newBadgeText}>Baru</Text>
-              </View>
-            </View>
-            <Image source={require('../assets/icon/arrow.png')} style={styles.arrowIcon} />
           </TouchableOpacity>
         </View>
 
+        <Text style={styles.sectionTitle}>Bantuan</Text>
+
+        <View style={styles.settingsSection}>
+          <TouchableOpacity style={styles.sectionItem} onPress={handleMenuPress}>
+            <Image source={require('../assets/icon/question.png')} style={styles.icon} />
+            <View style={styles.sectionTextWrapper}>
+              <Text style={styles.sectionText}>Pusat Bantuan</Text>
+              <Text style={styles.sectionSubText}>Dapatkan bantuan yang diperlukan</Text>
+            </View>
+          </TouchableOpacity>
+
+          <TouchableOpacity style={styles.sectionItem} onPress={handleMenuPress}>
+            <Image source={require('../assets/icon/cs.png')} style={styles.icon} />
+            <View style={styles.sectionTextWrapper}>
+              <Text style={styles.sectionText}>Hubungi Kami</Text>
+              <Text style={styles.sectionSubText}>Dapatkan bantuan langsung dari Tim Ahli kami</Text>
+            </View>
+          </TouchableOpacity>
+
+          <TouchableOpacity style={styles.sectionItem} onPress={handleMenuPress}>
+            <Image source={require('../assets/icon/dont-know.png')} style={styles.icon} />
+            <View style={styles.sectionTextWrapper}>
+              <Text style={styles.sectionText}>Kasih Masukan</Text>
+              <Text style={styles.sectionSubText}>Lihat dan atur lokasi favoritmu</Text>
+            </View>
+          </TouchableOpacity>
+        </View>
+
+        {/* Tambahkan tulisan Version di atas tombol Logout */}
+        <Text style={styles.versionText}>Version 1.0.0</Text>
+
+        {/* Tombol Logout */}
         <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
           <Text style={styles.logoutButtonText}>Logout</Text>
         </TouchableOpacity>
       </ScrollView>
-      <BottomNavBar />
+      <BottomNavbar /> 
     </>
   );
 };
@@ -149,21 +182,25 @@ const Profile = () => {
 const styles = StyleSheet.create({
   container: {
     flexGrow: 1,
-    backgroundColor: '#f9f9f9',
-    paddingVertical: 20,
-    paddingBottom: 80,
+    backgroundColor: '#f5f5f5',
+    paddingBottom: 100, // Tambahan padding bawah agar konten tidak tertutup BottomNavbar
+    padding: 15,
   },
-  profileHeader: {
-    backgroundColor: '#fff',
-    borderRadius: 15,
-    padding: 20,
-    marginHorizontal: 15,
+  header: {
+    paddingVertical: 10,
     marginBottom: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
+  },
+  headerTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#333',
+    textAlign: 'left',
+  },
+  profileContainer: {
+    backgroundColor: '#fff',
+    padding: 20,
+    borderRadius: 10,
+    marginBottom: 20,
   },
   profileInfo: {
     flexDirection: 'row',
@@ -172,67 +209,63 @@ const styles = StyleSheet.create({
   profileImageWrapper: {
     marginRight: 15,
   },
-  profileImage: {
-    width: 70,
-    height: 70,
-    borderRadius: 35,
-    backgroundColor: '#e0e0e0',
+  initialsContainer: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: '#00d163',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-  profileDetails: {
+  initialsText: {
+    fontSize: 24,
+    color: '#fff',
+    fontWeight: 'bold',
+  },
+  profileTextContainer: {
     flex: 1,
   },
-  name: {
-    fontSize: 20,
+  profileName: {
+    fontSize: 18,
     fontWeight: 'bold',
     color: '#333',
   },
-  email: {
-    fontSize: 14,
-    color: '#888',
-  },
-  company: {
+  profileEmail: {
     fontSize: 14,
     color: '#666',
   },
-  editIcon: {
-    width: 24,
-    height: 24,
-    tintColor: '#888',
-  },
-  profileSection: {
-    backgroundColor: '#fff',
-    borderRadius: 15,
-    padding: 15,
-    marginHorizontal: 15,
-    marginBottom: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
+  profileBadge: {
+    fontSize: 14,
+    color: '#00d163',
+    fontWeight: 'bold',
+    marginTop: 5,
   },
   sectionTitle: {
     fontSize: 16,
-    fontWeight: '600',
+    fontWeight: 'bold',
+    marginBottom: 10,
     color: '#333',
-    marginBottom: 15,
+  },
+  settingsSection: {
+    backgroundColor: '#fff',
+    borderRadius: 10,
+    padding: 15,
+    marginBottom: 20,
   },
   sectionItem: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
-  },
-  sectionIcon: {
-    marginRight: 15,
+    borderBottomColor: '#eee',
   },
   icon: {
-    width: 34,
-    height: 34,
+    width: 24,
+    height: 24,
+    marginRight: 15,
     tintColor: '#888',
   },
-  sectionContent: {
+  sectionTextWrapper: {
     flex: 1,
   },
   sectionText: {
@@ -241,22 +274,13 @@ const styles = StyleSheet.create({
   },
   sectionSubText: {
     fontSize: 14,
-    color: '#999',
+    color: '#888',
   },
-  newBadge: {
-    backgroundColor: '#00d163',
-    borderRadius: 12,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-  },
-  newBadgeText: {
-    color: '#fff',
-    fontSize: 12,
-  },
-  arrowIcon: {
-    width: 16,
-    height: 16,
-    tintColor: '#ccc',
+  versionText: {
+    fontSize: 14,
+    color: '#888',
+    textAlign: 'center',
+    marginBottom: 20,
   },
   logoutButton: {
     backgroundColor: '#ff4d4d',
@@ -264,8 +288,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 25,
     alignItems: 'center',
-    marginTop: 20,
-    marginHorizontal: 15,
+    marginTop: 10,
   },
   logoutButtonText: {
     color: '#fff',
