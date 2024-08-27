@@ -14,9 +14,11 @@ const Dashboard = () => {
     });
     const [materials, setMaterials] = useState([]);
     const [materialShortage, setMaterialShortage] = useState([]);
-    const [loading, setLoading] = useState(true);  // Set to true initially for skeleton loading
-    const [page, setPage] = useState(1);  // Current page
-    const [hasMore, setHasMore] = useState(true);  // To check if more data is available
+    const [loading, setLoading] = useState(true);
+    const [page, setPage] = useState(1);
+    const [hasMore, setHasMore] = useState(true);
+
+    const colors = ['#00d163', '#FFD700', '#FFA500']; // Hijau, Kuning, Oranye
 
     useEffect(() => {
         const fetchUserData = async () => {
@@ -26,7 +28,7 @@ const Dashboard = () => {
                     const parsedData = JSON.parse(data);
                     setUserData(parsedData);
                     fetchMaterialShortageData();
-                    fetchMaterialData(parsedData.badge, page);  // Fetch data for the current page
+                    fetchMaterialData(parsedData.badge, page);
                 }
             } catch (error) {
                 console.error('Error fetching user data:', error);
@@ -38,25 +40,24 @@ const Dashboard = () => {
 
     const fetchMaterialData = async (badge, page) => {
         try {
-            const response = await fetch(`http://win-psfc.cei.com.sg:3000/api/material?badge=${badge}&page=${page}&limit=10`); // Limit data per page
+            const response = await fetch(`http://win-psfc.cei.com.sg:3000/api/material?badge=${badge}&page=${page}&limit=10`);
             let data = await response.json();
 
             if (data.length === 0) {
-                setHasMore(false); // Set hasMore to false if no more data
+                setHasMore(false);
             } else {
-                // Sort data based on date_received and time_received
                 data = data.sort((a, b) => {
                     const dateA = new Date(`${a.date_received} ${a.time_received}`);
                     const dateB = new Date(`${b.date_received} ${b.time_received}`);
                     return dateB - dateA;
                 });
 
-                setMaterials((prevMaterials) => [...prevMaterials, ...data]); // Append new data to existing materials
+                setMaterials((prevMaterials) => [...prevMaterials, ...data]);
             }
         } catch (error) {
             console.error('Error fetching materials:', error);
         } finally {
-            setLoading(false); // Menghentikan loading ketika data sudah diambil
+            setLoading(false);
         }
     };
 
@@ -64,7 +65,7 @@ const Dashboard = () => {
         try {
             const response = await fetch(`http://win-psfc.cei.com.sg:3000/api/material/material-shortage/older-than-7-days`);
             const data = await response.json();
-            setMaterialShortage(data.slice(0, 3)); // Hanya menampilkan 3 data pertama
+            setMaterialShortage(data.slice(0, 3));
         } catch (error) {
             console.error('Error fetching material shortage data:', error);
         }
@@ -176,10 +177,10 @@ const Dashboard = () => {
                 onScroll={({ nativeEvent }) => {
                     const paddingToBottom = 20;
                     if (nativeEvent.layoutMeasurement.height + nativeEvent.contentOffset.y >= nativeEvent.contentSize.height - paddingToBottom) {
-                        if (!loading) handleLoadMore();  // Load more data only if not already loading
+                        if (!loading) handleLoadMore();
                     }
                 }}
-                scrollEventThrottle={400} // Adjust the scroll event throttle for performance
+                scrollEventThrottle={400}
             >
                 <View style={styles.stickyHeaderSpacer}></View>
 
@@ -226,12 +227,12 @@ const Dashboard = () => {
                     
                     <TouchableOpacity 
                         style={styles.iconItem} 
-                        onPress={handleInactiveIconClick}
+                        onPress={() => navigation.navigate('MaterialShortage')}
                     >
-                        <View style={[styles.iconCircle, styles.inactiveIcon]}>
-                            <Image source={require('../assets/icon/preparation.png')} style={styles.sliderIcon} />
+                        <View style={styles.iconCircle}>
+                            <Image source={require('../assets/icon/shortage.png')} style={styles.sliderIcon} />
                         </View>
-                        <Text style={[styles.iconText, styles.inactiveText]}>Preparation</Text>
+                        <Text style={[styles.iconText, styles.greenText]}>Shortage</Text>
                     </TouchableOpacity>
                     
                     <TouchableOpacity 
@@ -239,9 +240,9 @@ const Dashboard = () => {
                         onPress={handleInactiveIconClick}
                     >
                         <View style={[styles.iconCircle, styles.inactiveIcon]}>
-                            <Image source={require('../assets/icon/shortage.png')} style={styles.sliderIcon} />
+                            <Image source={require('../assets/icon/preparation.png')} style={styles.sliderIcon} />
                         </View>
-                        <Text style={[styles.iconText, styles.inactiveText]}>Shortage</Text>
+                        <Text style={[styles.iconText, styles.inactiveText]}>Preparation</Text>
                     </TouchableOpacity>
                 </ScrollView>
 
@@ -260,9 +261,9 @@ const Dashboard = () => {
                             <SkeletonPlaceholder />
                         </>
                     ) : materialShortage.length > 0 ? (
-                        materialShortage.map((material) => (
+                        materialShortage.map((material, index) => (
                             <TouchableOpacity key={material.id} style={styles.materialCard} activeOpacity={0.8}>
-                                <View style={styles.square}>
+                                <View style={[styles.square, { backgroundColor: colors[index % colors.length] }]}>
                                     <Image
                                         source={require('../assets/icon/part.png')}
                                         style={styles.squareIcon}
