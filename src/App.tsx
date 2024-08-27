@@ -12,6 +12,7 @@ import KittingDetails from './screens/KittingDetails';
 import SearchScreen from './screens/SearchScreen';
 import VideoWebViewScreen from './screens/VideoWebViewScreen';
 import Profile from './screens/Profile';
+import MaterialShortageScreen from './screens/MaterialShortage';
 
 const Stack = createStackNavigator();
 
@@ -36,6 +37,7 @@ function App() {
         <Stack.Screen name="SearchScreen" component={SearchScreen} />
         <Stack.Screen name="VideoWebViewScreen" component={VideoWebViewScreen} />
         <Stack.Screen name="Profile" component={Profile} />
+        <Stack.Screen name="MaterialShortageScreen" component={MaterialShortageScreen} />
       </Stack.Navigator>
     </NavigationContainer>
   );
