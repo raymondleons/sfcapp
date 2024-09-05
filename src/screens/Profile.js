@@ -98,10 +98,10 @@ const Profile = () => {
 
   return (
     <>
-      <StatusBar backgroundColor="#33da82" barStyle="light-content" />
+      <StatusBar backgroundColor="#00d163" barStyle="light-content" />
       <ScrollView contentContainerStyle={styles.container}>
         <View style={styles.header}>
-          <Text style={styles.headerTitle}>Akun</Text>
+          <Text style={styles.headerTitle}>Account</Text>
         </View>
         <View style={styles.profileContainer}>
           <View style={styles.profileInfo}>
@@ -118,50 +118,50 @@ const Profile = () => {
           </View>
         </View>
 
-        <Text style={styles.sectionTitle}>Umum</Text>
+        <Text style={styles.sectionTitle}>General</Text>
 
         <View style={styles.settingsSection}>
           <TouchableOpacity style={styles.sectionItem} onPress={handleMenuPress}>
             <Image source={require('../assets/icon/settings.png')} style={styles.icon} />
             <View style={styles.sectionTextWrapper}>
-              <Text style={styles.sectionText}>Pengaturan</Text>
-              <Text style={styles.sectionSubText}>Dapatkan pengaturan yang anda butuhkan disini</Text>
+              <Text style={styles.sectionText}>Settings</Text>
+              <Text style={styles.sectionSubText}>Get the settings you need here</Text>
             </View>
           </TouchableOpacity>
 
           <TouchableOpacity style={styles.sectionItem} onPress={handleMenuPress}>
             <Image source={require('../assets/icon/security.png')} style={styles.icon} />
             <View style={styles.sectionTextWrapper}>
-              <Text style={styles.sectionText}>Pengaturan Keamanan</Text>
-              <Text style={styles.sectionSubText}>Lihat dan atur pengaturan keamanan</Text>
+              <Text style={styles.sectionText}>Security Settings</Text>
+              <Text style={styles.sectionSubText}>View and set security settings</Text>
             </View>
           </TouchableOpacity>
         </View>
 
-        <Text style={styles.sectionTitle}>Bantuan</Text>
+        <Text style={styles.sectionTitle}>Help</Text>
 
         <View style={styles.settingsSection}>
           <TouchableOpacity style={styles.sectionItem} onPress={handleMenuPress}>
             <Image source={require('../assets/icon/question.png')} style={styles.icon} />
             <View style={styles.sectionTextWrapper}>
-              <Text style={styles.sectionText}>Pusat Bantuan</Text>
-              <Text style={styles.sectionSubText}>Dapatkan bantuan yang diperlukan</Text>
+              <Text style={styles.sectionText}>Help Centre</Text>
+              <Text style={styles.sectionSubText}>Get the help you need here.</Text>
             </View>
           </TouchableOpacity>
 
           <TouchableOpacity style={styles.sectionItem} onPress={handleMenuPress}>
             <Image source={require('../assets/icon/cs.png')} style={styles.icon} />
             <View style={styles.sectionTextWrapper}>
-              <Text style={styles.sectionText}>Hubungi Kami</Text>
-              <Text style={styles.sectionSubText}>Dapatkan bantuan langsung dari Tim Ahli kami</Text>
+              <Text style={styles.sectionText}>Contact us</Text>
+              <Text style={styles.sectionSubText}>Get direct help from our Team of Experts</Text>
             </View>
           </TouchableOpacity>
 
           <TouchableOpacity style={styles.sectionItem} onPress={handleMenuPress}>
             <Image source={require('../assets/icon/dont-know.png')} style={styles.icon} />
             <View style={styles.sectionTextWrapper}>
-              <Text style={styles.sectionText}>Kasih Masukan</Text>
-              <Text style={styles.sectionSubText}>Lihat dan atur lokasi favoritmu</Text>
+              <Text style={styles.sectionText}>Give Feedback</Text>
+              <Text style={styles.sectionSubText}>View and set your favorite locations</Text>
             </View>
           </TouchableOpacity>
         </View>
