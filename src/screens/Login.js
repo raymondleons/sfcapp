@@ -33,7 +33,7 @@ const Login = () => {
             const response = await axios.post('http://win-psfc.cei.com.sg:3000/api/login', { badge: form.badge });
             console.log('Response:', response.data);
             if (response.data.token) {
-                const { token, user_name, badge } = response.data;
+                const { token, user_name, area_affected, admin, badge } = response.data;
                 ToastAndroid.showWithGravityAndOffset(
                     'Login Success!',
                     ToastAndroid.LONG,
@@ -41,8 +41,8 @@ const Login = () => {
                     0,
                     200
                 );
-                await AsyncStorage.setItem('user_data', JSON.stringify({ token, user_name, badge: badge.toString() }));
-                navigation.navigate('Dashboard', { user_name, badge });
+                await AsyncStorage.setItem('user_data', JSON.stringify({ token, user_name, area_affected, admin, badge: badge.toString() }));
+                navigation.navigate('Dashboard', { user_name, area_affected, admin, badge });
             } else {
                 showBadgeIncorrectError();
             }
@@ -50,11 +50,12 @@ const Login = () => {
             console.error('Error:', error);
             showNetworkError();
         }
-    };    
+    };
+       
 
     return (
         <SafeAreaView style={{ flex: 1, backgroundColor: '#E8F4ED' }}>
-            <StatusBar backgroundColor="#33da82" barStyle="light-content" />
+            <StatusBar backgroundColor="#00d163" barStyle="light-content" />
             <View style={styles.container}>
                 <KeyboardAwareScrollView>
                     <View style={styles.header}>
@@ -87,6 +88,7 @@ const Login = () => {
                                 placeholderTextColor="#6b7280"
                                 style={styles.inputControl}
                                 value={form.badge}
+                                autoFocus={true}
                             />
                         </View>
 
