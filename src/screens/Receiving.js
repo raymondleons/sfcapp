@@ -38,16 +38,20 @@ const getBarcodeBase64 = async (text) => {
 
 const getPartNumber = async (partId) => {
   try {
+    // Panggil API untuk mendapatkan part_number berdasarkan part_id
     const response = await axios.get(`http://win-psfc.cei.com.sg:3000/api/material/master/part_id/${partId}`);
-    if (response.data && response.data.part_number) {
-      return response.data.part_number;
+    
+    // Cek apakah response berisi array dan apakah array tersebut memiliki elemen
+    if (Array.isArray(response.data) && response.data.length > 0) {
+      // Mengambil part_number dari objek pertama di array
+      return response.data[0].part_number;
     } else {
       console.error('Part number not found for part ID:', partId);
-      return 'Unknown';
+      return 'Unknown'; // Jika part_number tidak ditemukan
     }
   } catch (error) {
     console.error('Error fetching part number:', error);
-    return 'Error';
+    return 'Error'; // Jika terjadi error
   }
 };
 
@@ -77,26 +81,35 @@ const Receiving = () => {
 
     setIsRefreshing(true);
     try {
+      // Memanggil API yang mengakses material_receiving berdasarkan badge
       const response = await axios.get(`http://win-psfc.cei.com.sg:3000/api/material?badge=${badge}`);
       const data = response.data;
       if (Array.isArray(data)) {
+        // Iterasi setiap item material untuk mengambil part_id dan part_number
         const materialsWithPartNumbers = await Promise.all(data.map(async (material) => {
-          const part_number = await getPartNumber(material.part_id);
+          // Ambil part_id dari setiap material_receiving
+          const { part_id } = material;
+          
+          // Mengambil part_number menggunakan API berdasarkan part_id dari material_master
+          const part_number = await getPartNumber(part_id);
+          
+          // Gabungkan part_number ke dalam objek material
           return { ...material, part_number };
         }));
+
+        // Simpan materials yang sudah diperbarui dengan part_number
         setMaterials(materialsWithPartNumbers.sort((a, b) => b.id_received - a.id_received));
       } else {
         console.error('Data received is not an array:', data);
-        Alert.alert('Error', 'Failed to fetch data. Please try again later.');
       }
     } catch (error) {
       console.error('Error fetching data:', error);
-      Alert.alert('Error', 'Failed to fetch data. Please try again later.');
     } finally {
       setIsRefreshing(false);
       setLoading(false); // Set loading to false when data is fetched
     }
   };
+
 
   useFocusEffect(
     React.useCallback(() => {
@@ -154,7 +167,7 @@ const Receiving = () => {
         <body>
           <table width="100%" cellpadding="0" cellspacing="0">
             <tr>
-              <td width="100%" style="background-color:#00CED1;"><h6><b>MAIN STORE [PTST]</b></h6></td>
+              <td width="100%" style="text-color:#00CED1;"><h6><b>MAIN STORE [PTST]</b></h6></td>
               <td width="20%"></td>
             </tr>
             <tr>
@@ -238,7 +251,7 @@ const Receiving = () => {
 
   return (
     <>
-      <StatusBar backgroundColor="#33da82" barStyle="light-content" />
+      <StatusBar backgroundColor="#00d163" barStyle="light-content" />
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
           <Image source={require('../assets/icon/back.png')} style={styles.backIcon} />
@@ -260,10 +273,18 @@ const Receiving = () => {
             <SkeletonPlaceholder />
             <SkeletonPlaceholder />
           </>
+        ) : materials.length === 0 ? ( // Kondisi jika tidak ada data
+          <View style={styles.noDataContainer}>
+            <Image source={require('../assets/icon/no-material.png')} style={styles.noDataIcon} />
+            <Text style={styles.noDataText}>No Material Found</Text>
+          </View>
         ) : (
           materials.map((material, index) => (
             <View key={material.id_received} style={[styles.card, index === 0 ? { marginTop: 20 } : null]}>
-              <Image source={{ uri: material.gambar ? 'http://10.64.3.1/SFC/PTST.Batam/' + material.gambar : '../assets/images/no_preview.png' }} style={styles.gambar} />
+              <Image 
+                source={{ uri: material.gambar ? 'http://10.64.3.1/SFC/PTST.Batam/' + material.gambar : '../assets/images/no_preview.png' }} 
+                style={styles.gambar} 
+              />
               <View style={styles.content}>
                 <View style={styles.row}>
                   <Text style={styles.title}>{material.internal_sn}</Text>
@@ -271,7 +292,12 @@ const Receiving = () => {
                     <Image source={require('../assets/icon/more.png')} style={styles.moreIcon} />
                   </TouchableOpacity>
                 </View>
-                <Text style={styles.partNumber}>Part Number: {material.part_number}</Text>
+                
+                {/* Menampilkan part_number di UI */}
+                <Text style={styles.partNumber}>
+                  Part Number: {material.part_number ? material.part_number : 'Unknown'}
+                </Text>
+                
                 <Text style={styles.description}>Description: {material.part_desc}</Text>
                 <Text style={styles.details}>Quantity: {material.qty_received}</Text>
                 <Text style={styles.details}>Location: {material.location_rack}</Text>
@@ -309,7 +335,7 @@ const Receiving = () => {
         </TouchableOpacity>
       </Modal>
     </>
-  );
+  );  
 };
 
 const styles = StyleSheet.create({
@@ -333,6 +359,22 @@ const styles = StyleSheet.create({
   },
   scrollView: {
     flex: 1,
+  },
+  noDataContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginTop: 50,
+  },
+  noDataIcon: {
+    width: 150,
+    height: 150,
+    marginBottom: 20,
+  },
+  noDataText: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#666',
   },
   card: {
     backgroundColor: '#fff',
