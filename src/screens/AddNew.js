@@ -17,10 +17,18 @@ const AddNew = () => {
     const [imageName, setImageName] = useState(null);
     const [badge, setBadge] = useState('');
 
+    // Refs for input fields
+    const partNumberRef = useRef(null); // Ref for Part Number
     const qtyReceivedRef = useRef(null);
     const receiptTravellerRef = useRef(null);
     const poRef = useRef(null);
     const remarksRef = useRef(null);
+
+    const [lastInputTimePartNumber, setLastInputTimePartNumber] = useState(null);
+    const [lastInputTimeQty, setLastInputTimeQty] = useState(null);
+    const [lastInputTimeRT, setLastInputTimeRT] = useState(null);
+    const [lastInputTimePO, setLastInputTimePO] = useState(null);
+    const SCAN_THRESHOLD = 5; // Threshold in milliseconds
 
     useEffect(() => {
         const fetchUserData = async () => {
@@ -40,59 +48,80 @@ const AddNew = () => {
         }
     }, [partNumber]);
 
-    const handleAddNew = async () => {
-        if (!partNumber || !qtyReceived || !receiptTraveller || !po) {
-            Alert.alert('Missing Information', 'Please fill in all fields.');
-            return;
+    useEffect(() => {
+        // Force the status bar color to be green
+        StatusBar.setBackgroundColor('#00d163');
+        StatusBar.setBarStyle('light-content');
+
+        // Focus on Part Number input when the screen loads
+        if (partNumberRef.current) {
+            partNumberRef.current.focus();
         }
+    }, []);
+
+    const [isSubmitting, setIsSubmitting] = useState(false);
+
+const handleAddNew = async () => {
+    if (isSubmitting) return; // Mencegah submit ganda
+    setIsSubmitting(true); // Menandai sedang submit
     
-        try {
-            const formData = new FormData();
-            formData.append('part_number', partNumber);
-            formData.append('qty_received', qtyReceived);
-            formData.append('receipt_traveller', receiptTraveller);
-            formData.append('po', po);
-            formData.append('remarks_received', remarks);
-            formData.append('badge', badge); // Include the badge
-            if (imageUri) {
-                formData.append('gambar', {
-                    uri: imageUri,
-                    type: 'image/jpeg',
-                    name: imageName,
-                });
-            }
-    
-            console.log('Sending data to API:', formData);
-    
-            await axios.post('http://win-psfc.cei.com.sg:3000/api/material/add', formData, {
-                headers: {
-                    'Content-Type': 'multipart/form-data',
-                },
+    if (!partNumber || !qtyReceived || !receiptTraveller || !po) {
+        Alert.alert('Missing Information', 'Please fill in all fields.');
+        setIsSubmitting(false);
+        return;
+    }
+
+    try {
+        const formData = new FormData();
+        formData.append('part_number', partNumber);
+        formData.append('qty_received', qtyReceived);
+        formData.append('receipt_traveller', receiptTraveller);
+        formData.append('po', po);
+        formData.append('remarks_received', remarks);
+        formData.append('badge', badge);
+        if (imageUri) {
+            formData.append('gambar', {
+                uri: imageUri,
+                type: 'image/jpeg',
+                name: imageName,
             });
-    
-            ToastAndroid.showWithGravity(
-                'Success Input',
-                ToastAndroid.LONG,
-                ToastAndroid.BOTTOM
-            );
-    
-            // Navigate to Receiving screen after a short delay to allow the toast to be visible for a moment
-            setTimeout(() => {
-                navigation.navigate('Receiving');
-            }, 1000); // 1 second delay
-            setPartNumber('');
-            setQtyReceived('');
-            setReceiptTraveller('');
-            setPO('');
-            setRemarks('');
-            setImageUri(null);
-            setImageName(null);
-            qtyReceivedRef.current.focus();
-        } catch (error) {
-            console.error('Error adding new material:', error);
-            Alert.alert('Error', 'Failed to add material.');
         }
-    };   
+
+        console.log('Sending data to API:', formData);
+
+        await axios.post('http://win-psfc.cei.com.sg:3000/api/material/add', formData, {
+            headers: {
+                'Content-Type': 'multipart/form-data',
+            },
+        });
+
+        ToastAndroid.showWithGravity(
+            'Success Input',
+            ToastAndroid.LONG,
+            ToastAndroid.BOTTOM
+        );
+
+        setTimeout(() => {
+            navigation.navigate('Receiving');
+            setIsSubmitting(false); // Reset submit state setelah navigasi
+        }, 1000);
+
+        // Reset fields
+        setPartNumber('');
+        setQtyReceived('');
+        setReceiptTraveller('');
+        setPO('');
+        setRemarks('');
+        setImageUri(null);
+        setImageName(null);
+        qtyReceivedRef.current.focus();
+    } catch (error) {
+        console.error('Error adding new material:', error);
+        Alert.alert('Error', 'Failed to add material.');
+        setIsSubmitting(false); // Reset submit state jika gagal
+    }
+};
+  
 
     const getLocationByPartNumber = (partNumber) => {
         axios.get(`http://win-psfc.cei.com.sg:3000/api/material-master/location?part_number=${partNumber}`)
@@ -122,6 +151,67 @@ const AddNew = () => {
         }
     };
 
+    const handlePartNumberChange = (text) => {
+        const upperCaseText = text.toUpperCase(); // Mengubah teks menjadi huruf besar
+        setPartNumber(upperCaseText);
+    
+        const currentTime = new Date().getTime();
+        const currentInputLength = upperCaseText.length;
+    
+        // Jika input panjang dan dilakukan dalam waktu cepat, kita anggap input dari scanner
+        if (currentInputLength > 5 && lastInputTimePartNumber && (currentTime - lastInputTimePartNumber < SCAN_THRESHOLD)) {
+            console.log('Detected scanner input, moving focus to Qty Received');
+            qtyReceivedRef.current.focus(); // Fokus ke kolom Qty Received
+        }
+    
+        setLastInputTimePartNumber(currentTime); // Simpan waktu input terakhir
+    };
+
+    const handleQtyReceivedChange = (text) => {
+        const currentTime = new Date().getTime();
+        const currentInputLength = text.length;
+
+        setQtyReceived(text);
+
+        // Cek apakah input berasal dari scanner
+        if (currentInputLength > 2 && lastInputTimeQty && (currentTime - lastInputTimeQty < SCAN_THRESHOLD)) {
+            console.log('Detected scanner input for Qty Received, moving focus to Receipt Traveller');
+            receiptTravellerRef.current.focus(); // Fokus ke kolom Receipt Traveller
+        }
+
+        setLastInputTimeQty(currentTime); // Simpan waktu input terakhir
+    };
+
+    const handleReceiptTravellerChange = (text) => {
+        const currentTime = new Date().getTime();
+        const currentInputLength = text.length;
+
+        setReceiptTraveller(text);
+
+        // Cek apakah input berasal dari scanner
+        if (currentInputLength > 3 && lastInputTimeRT && (currentTime - lastInputTimeRT < SCAN_THRESHOLD)) {
+            console.log('Detected scanner input for Receipt Traveller, moving focus to PO');
+            poRef.current.focus(); // Fokus ke kolom PO
+        }
+
+        setLastInputTimeRT(currentTime); // Simpan waktu input terakhir
+    };
+
+    const handlePOChange = (text) => {
+        const currentTime = new Date().getTime();
+        const currentInputLength = text.length;
+
+        setPO(text);
+
+        // Cek apakah input berasal dari scanner
+        if (currentInputLength > 5 && lastInputTimePO && (currentTime - lastInputTimePO < SCAN_THRESHOLD)) {
+            console.log('Detected scanner input for PO, moving focus to Remarks');
+            remarksRef.current.focus(); // Fokus ke kolom Remarks
+        }
+
+        setLastInputTimePO(currentTime); // Simpan waktu input terakhir
+    };
+
     return (
         <View style={styles.container}>
             <StatusBar backgroundColor="#00d163" barStyle="light-content" />
@@ -137,15 +227,11 @@ const AddNew = () => {
             <ScrollView contentContainerStyle={styles.scrollContainer}>
                 <View style={styles.inputContainer}>
                     <TextInput
+                        ref={partNumberRef} // Reference for Part Number input
                         style={styles.input}
                         placeholder="Part Number"
                         value={partNumber}
-                        onChangeText={(text) => {
-                            setPartNumber(text);
-                            if (text.length === 10) {
-                                qtyReceivedRef.current.focus();
-                            }
-                        }}
+                        onChangeText={handlePartNumberChange}
                         returnKeyType="next"
                         onSubmitEditing={() => qtyReceivedRef.current.focus()}
                     />
@@ -155,12 +241,7 @@ const AddNew = () => {
                         placeholder="Qty Received"
                         keyboardType="numeric"
                         value={qtyReceived}
-                        onChangeText={(text) => {
-                            setQtyReceived(text);
-                            if (text.length === 3) {
-                                receiptTravellerRef.current.focus();
-                            }
-                        }}
+                        onChangeText={handleQtyReceivedChange}
                         returnKeyType="next"
                         onSubmitEditing={() => receiptTravellerRef.current.focus()}
                     />
@@ -168,14 +249,8 @@ const AddNew = () => {
                         ref={receiptTravellerRef}
                         style={styles.input}
                         placeholder="Receipt Traveller (RT)"
-                        keyboardType="numeric"
                         value={receiptTraveller}
-                        onChangeText={(text) => {
-                            setReceiptTraveller(text);
-                            if (text.length === 7) {
-                                poRef.current.focus();
-                            }
-                        }}
+                        onChangeText={handleReceiptTravellerChange}
                         returnKeyType="next"
                         onSubmitEditing={() => poRef.current.focus()}
                     />
@@ -183,14 +258,8 @@ const AddNew = () => {
                         ref={poRef}
                         style={styles.input}
                         placeholder="PO"
-                        keyboardType="numeric"
                         value={po}
-                        onChangeText={(text) => {
-                            setPO(text);
-                            if (text.length === 10) {
-                                remarksRef.current.focus();
-                            }
-                        }}
+                        onChangeText={handlePOChange}
                         returnKeyType="next"
                         onSubmitEditing={() => remarksRef.current.focus()}
                     />
@@ -237,8 +306,9 @@ const styles = StyleSheet.create({
         backgroundColor: '#fff',
     },
     headerContainer: {
-        backgroundColor: '#00d163',
+        backgroundColor: '#00d163', // Set header background color to match the status bar
         width: Dimensions.get('window').width,
+        borderBottomColor: 'transparent', // Optional: remove header bottom border
     },
     inputContainer: {
         paddingHorizontal: 16,
