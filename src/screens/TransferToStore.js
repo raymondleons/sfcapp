@@ -86,7 +86,7 @@ const TransferToStore = () => {
 
   return (
     <>
-      <StatusBar backgroundColor="#33da82" barStyle="light-content" />
+      <StatusBar backgroundColor="#00d163" barStyle="light-content" />
       <View style={styles.headerContainer}>
         <TouchableOpacity onPress={() => navigation.navigate('Dashboard')} style={styles.backButton}>
           <Image source={require('../assets/icon/back.png')} style={styles.backIcon} />
@@ -100,10 +100,16 @@ const TransferToStore = () => {
           value={searchQuery}
           onChangeText={setSearchQuery}
           placeholderTextColor="#666"
+          autoFocus={true}
         />
       </View>
       <ScrollView style={styles.scrollView}>
-        {material ? (
+      {searchQuery === '' ? (
+            <View style={styles.notFoundContainer}>
+              <Image source={require('../assets/icon/searching.png')} style={styles.notFoundImage} />
+              <Text style={styles.noResultText}>What are you looking for?</Text>
+            </View>
+          ) : material ? (
           <View style={styles.card}>
             <Image
               source={{ uri: material.gambar ? `http://10.64.3.1/SFC/PTST.Batam/${material.gambar}` : require('../assets/images/no_preview.png') }}
@@ -132,9 +138,14 @@ const TransferToStore = () => {
               <Text style={styles.columnValue}>{material.date_received}</Text>
             </View>
           </View>
-        ) : (
-          !isLoading && <Text style={styles.noResultText}>No material found</Text>
-        )}
+       ) : (
+        !isLoading && (
+          <View style={styles.notFoundContainer}>
+            <Image source={require('../assets/icon/notfound.png')} style={styles.notFoundImage} />
+            <Text style={styles.noResultText}>Material not found</Text>
+          </View>
+        )
+      )}
       </ScrollView>
     </>
   );
@@ -226,6 +237,16 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#666',
     marginTop: 20,
+  },
+  notFoundContainer: {
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginTop: 50,
+  },
+  notFoundImage: {
+    width: 150,
+    height: 150,
+    marginBottom: 20,
   },
 });
 
