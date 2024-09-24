@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { View, Image, Text, StyleSheet, Dimensions } from 'react-native';
+import { View, Image, Text, StyleSheet, Dimensions, StatusBar } from 'react-native';
 
 const SplashScreen = ({ navigation }) => {
     useEffect(() => {
@@ -11,6 +11,7 @@ const SplashScreen = ({ navigation }) => {
 
     return (
         <View style={styles.container}>
+            <StatusBar backgroundColor="#33da82" barStyle="light-content" />
             <Image
                 source={require('../assets/images/aem_logo.png')}
                 style={styles.image}
@@ -42,4 +43,3 @@ const styles = StyleSheet.create({
 });
 
 export default SplashScreen;
-
