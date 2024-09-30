@@ -171,10 +171,10 @@ const KittingDetails = ({ route }) => {
     <head>
       <style>
         body {
-          font-size: 3px; /* Set all text to small size */
+          font-size: 4px; /* Set all text to small size */
         }
         .barcode {
-          width: 170px;
+          width: 160px;
           height: 20px;
         }
         h6 {
@@ -185,7 +185,7 @@ const KittingDetails = ({ route }) => {
           color: black;
         }
         .small-text {
-          font-size: 3px; /* Ensure small size for other text */
+          font-size: 4px; /* Ensure small size for other text */
           padding-left: 18px;
         }
         .table-row {
@@ -236,21 +236,15 @@ const KittingDetails = ({ route }) => {
           <td class="small-text" style="padding-top:2px;">RT: ${selectedMaterial.receipt_traveller}</td>
           <td class="small-text" style="padding-top:2px; padding-left: 33px;">Date: ${currentDate}</td>
         </tr>
-        <!-- Barcode for RT -->
-        <tr>
-          <td colspan="2" class="small-text" style="padding-top:2px;">
-            <img src="${barcodeRTBase64}" class="barcode" /><br/>
-          </td>
-        </tr>
         <!-- MFG Date and Job side by side with no large gap -->
         <tr class="table-row">
           <td class="small-text" style="padding-top:2px;">
             <span class="inline-block">MFG Date: ${selectedMaterial.mfg_date}</span>
-            <span class="inline-block" style="padding-left: 34px;">Job#: ${jobOrder}</span> <!-- Padding reduced -->
+            <span class="inline-block" style="padding-left: 43px;">Job#: ${jobOrder}</span>
           </td>
         </tr>
         <tr>
-          <td colspan="2" class="small-text" style= "padding-top:2px;">Qty: ${currentQtyIssue}</td>
+          <td colspan="2" class="small-text" style="padding-top:2px;">Qty: ${currentQtyIssue}</td>
         </tr>
         <tr>
           <td colspan="2" class="small-text" style="padding-top:2px;">${selectedMaterial.part_desc}</td>
