@@ -22,38 +22,29 @@ const SkeletonPlaceholder = () => (
 
 const getBarcodeBase64 = async (text) => {
   try {
-    const response = await axios.get(`https://bwipjs-api.metafloor.com/?bcid=code128&text=${text}&scale=2&height=8&includetext=false`, { responseType: 'arraybuffer' });
-    if (response.status === 200) {
-      const base64 = Buffer.from(response.data, 'binary').toString('base64');
-      return `data:image/png;base64,${base64}`;
-    } else {
-      console.error('Error generating barcode, status code:', response.status);
-      return null;
-    }
+    // Meminta barcode dari API dengan responseType 'blob'
+    const response = await axios.get(
+      `https://bwipjs-api.metafloor.com/?bcid=code128&text=${encodeURIComponent(text)}&scale=2&height=8&includetext=false`,
+      {
+        responseType: 'blob',
+      }
+    );
+
+    const reader = new FileReader();
+    reader.readAsDataURL(response.data); 
+    return new Promise((resolve, reject) => {
+      reader.onloadend = () => {
+        resolve(reader.result);
+      };
+      reader.onerror = reject;
+    });
+
   } catch (error) {
     console.error('Error generating barcode:', error);
     return null;
   }
 };
 
-const getPartNumber = async (partId) => {
-  try {
-    // Panggil API untuk mendapatkan part_number berdasarkan part_id
-    const response = await axios.get(`http://win-psfc.cei.com.sg:3000/api/material/master/part_id/${partId}`);
-    
-    // Cek apakah response berisi array dan apakah array tersebut memiliki elemen
-    if (Array.isArray(response.data) && response.data.length > 0) {
-      // Mengambil part_number dari objek pertama di array
-      return response.data[0].part_number;
-    } else {
-      console.error('Part number not found for part ID:', partId);
-      return 'Unknown'; // Jika part_number tidak ditemukan
-    }
-  } catch (error) {
-    console.error('Error fetching part number:', error);
-    return 'Error'; // Jika terjadi error
-  }
-};
 
 const Receiving = () => {
   const [materials, setMaterials] = useState([]);
@@ -78,27 +69,16 @@ const Receiving = () => {
 
   const fetchData = async () => {
     if (!badge) return;
-
+  
     setIsRefreshing(true);
     try {
-      // Memanggil API yang mengakses material_receiving berdasarkan badge
+      // Fetch material data based on badge from the API
       const response = await axios.get(`http://win-psfc.cei.com.sg:3000/api/material?badge=${badge}`);
       const data = response.data;
+  
       if (Array.isArray(data)) {
-        // Iterasi setiap item material untuk mengambil part_id dan part_number
-        const materialsWithPartNumbers = await Promise.all(data.map(async (material) => {
-          // Ambil part_id dari setiap material_receiving
-          const { part_id } = material;
-          
-          // Mengambil part_number menggunakan API berdasarkan part_id dari material_master
-          const part_number = await getPartNumber(part_id);
-          
-          // Gabungkan part_number ke dalam objek material
-          return { ...material, part_number };
-        }));
-
-        // Simpan materials yang sudah diperbarui dengan part_number
-        setMaterials(materialsWithPartNumbers.sort((a, b) => b.id_received - a.id_received));
+        // Assuming part_number is included in each material's data
+        setMaterials(data.sort((a, b) => b.id_received - a.id_received)); // Sort materials based on id_received
       } else {
         console.error('Data received is not an array:', data);
       }
@@ -109,8 +89,7 @@ const Receiving = () => {
       setLoading(false); // Set loading to false when data is fetched
     }
   };
-
-
+  
   useFocusEffect(
     React.useCallback(() => {
       fetchData();
@@ -134,55 +113,64 @@ const Receiving = () => {
 
   const handlePrintLabel = async () => {
     if (!selectedMaterial) return;
-
-    const barcodeBase64 = await getBarcodeBase64(selectedMaterial.internal_sn);
-    if (!barcodeBase64) {
-      Alert.alert('Error', 'Failed to generate barcode. Please try again.');
+  
+    // Generate barcode untuk internal_sn
+    const barcodeInternalSNBase64 = await getBarcodeBase64(selectedMaterial.internal_sn);
+    if (!barcodeInternalSNBase64) {
+      Alert.alert('Error', 'Failed to generate barcode for Internal SN. Please try again.');
       return;
     }
-
+  
+    // Generate barcode untuk part_number
+    const barcodePartNumberBase64 = await getBarcodeBase64(selectedMaterial.part_number);
+    if (!barcodePartNumberBase64) {
+      Alert.alert('Error', 'Failed to generate barcode for Part Number. Please try again.');
+      return;
+    }
+  
     const html = `
       <html>
         <head>
           <style>
             body {
-              font-size: 10px;
+              font-size: 7px;
             }
             .barcode {
-              width: 150px;
+              width: 190px;
               height: 20px;
             }
             h6 {
               margin: 0;
               padding: 5px;
-              font-size: 15px;
-              color: #fff;
-              background-color: #00CED1;
+              padding-left: 18px;
+              font-size: 13px;
+              color: black;
             }
             .small-text {
-              font-size: 15px;
+              font-size: 13px;
+              padding-left: 18px;
             }
           </style>
         </head>
         <body>
           <table width="100%" cellpadding="0" cellspacing="0">
             <tr>
-              <td width="100%" style="text-color:#00CED1;"><h6><b>MAIN STORE [PTST]</b></h6></td>
-              <td width="20%"></td>
-            </tr>
-            <tr>
               <td class="small-text" style="padding-top:2px;">Label Internal: ${selectedMaterial.internal_sn}</td>
               <td></td>
             </tr>
             <tr>
-              <td colspan="2" class="small-text" style="padding-top:2px;"><img src="${barcodeBase64}" class="barcode" /><br/></td>
+              <td colspan="2" class="small-text" style="padding-top:2px;">
+                <img src="${barcodeInternalSNBase64}" class="barcode" /><br/>
+              </td>
             </tr>
             <tr>
               <td class="small-text" style="padding-top:2px;">P/N: ${selectedMaterial.part_number}</td>
               <td></td>
             </tr>
             <tr>
-              <td colspan="2" class="small-text" style="padding-top:2px;"><img src="${barcodeBase64}" class="barcode" /><br/></td>
+              <td colspan="2" class="small-text" style="padding-top:2px;">
+                <img src="${barcodePartNumberBase64}" class="barcode" /><br/>
+              </td>
             </tr>
             <tr>
               <td class="small-text" style="padding-top:2px;">PO: ${selectedMaterial.po}</td>
@@ -190,7 +178,7 @@ const Receiving = () => {
             </tr>
             <tr>
               <td class="small-text" style="padding-top:2px;">
-                <span style="margin-right: 40px;">RT: ${selectedMaterial.receipt_traveller}</span>
+                <span style="margin-right: 60px;">RT: ${selectedMaterial.receipt_traveller}</span>
                 Qty: ${selectedMaterial.qty_received}
               </td>
               <td></td>
@@ -206,7 +194,7 @@ const Receiving = () => {
         </body>
       </html>
     `;
-
+  
     try {
       await RNPrint.print({ html });
       closeModal();
@@ -214,7 +202,7 @@ const Receiving = () => {
       console.error('Printing Error:', error);
       Alert.alert('Error', 'Failed to print label. Please try again.');
     }
-  };
+  };  
 
   const confirmDeleteMaterial = () => {
     Alert.alert(
