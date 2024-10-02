@@ -162,47 +162,44 @@ const KittingDetails = ({ route }) => {
 
   const fetchInternalSnMasterData = async (partNumber) => {
     try {
-      const response = await axios.get(`http://win-psfc.cei.com.sg:3000/api/material/master`, {
-        params: { part_number: partNumber },
-      });
-  
-      const internalSnExists = response.data.some(item => item.internal_sn === inputInternalSN);
-      
-      if (internalSnExists) {
-        // Jika internal SN ditemukan
-        setInternalSnData(response.data.find(item => item.internal_sn === inputInternalSN));
-        setSelectedMaterial({
-          internal_sn: inputInternalSN,
-          part_number: partNumber, // Ensure part_number comes from BOM data
-          po: internalSnData.po,
-          receipt_traveller: internalSnData.receipt_traveller,
-          mfg_date: internalSnData.mfg_date,
-          part_desc: internalSnData.part_desc,
+        // Menggunakan backticks untuk URL yang benar
+        const response = await axios.get(`http://win-psfc.cei.com.sg:3000/api/material/master/${partNumber}`, {
+            params: { part_number: partNumber },
         });
-        setInternalSnError(''); // Reset pesan kesalahan
-      } else {
-        // Jika internal SN tidak ditemukan
-        setInternalSnData(null);
-        setInternalSnError('Internal SN tidak ada'); // Set pesan kesalahan
-      }
+
+        // Check if the internal SN exists in the fetched data
+        const internalSnExists = response.data.some((item) => item.internal_sn === inputInternalSN);
+
+        if (internalSnExists) {
+            // If internal SN exists, set the data
+            const matchedData = response.data.find((item) => item.internal_sn === inputInternalSN);
+            setInternalSnData(matchedData);
+            setSelectedMaterial({
+                internal_sn: matchedData.internal_sn, // Use matchedData for internal_sn
+                part_number: partNumber,
+                po: matchedData.po,
+                receipt_traveller: matchedData.receipt_traveller,
+                mfg_date: matchedData.mfg_date,
+                part_desc: matchedData.part_desc,
+            });
+            setInternalSnError(''); // Clear any error message
+        } else {
+            // If internal SN does not exist, show error message and clear data
+            setInternalSnData(null);
+            setInternalSnError('Internal SN tidak ada');
+        }
     } catch (error) {
-      console.error('Error fetching Internal SN data:', error);
-      setInternalSnError('Error fetching internal SN data'); // Menangani kesalahan
+        console.error('Error fetching Internal SN data:', error);
+        setInternalSnError('Internal SN tidak ada');
     }
-  };
+};  
   
   useEffect(() => {
     if (inputInternalSN.length >= 3) {
-      fetchInternalSnData(bomData[currentIndex]?.ITEM_SEGMENTS); // Fetch internal SN data based on user input
+      fetchInternalSnMasterData(bomData[currentIndex]?.ITEM_SEGMENTS); // Fetch based on current part number
     }
   }, [inputInternalSN, currentIndex]);
   
-  
-  useEffect(() => {
-    if (inputInternalSN.length >= 3) {
-      fetchInternalSnData(inputInternalSN); // Fetch internal SN data based on user input
-    }
-  }, [inputInternalSN]);
 
   useEffect(() => {
     // Set submit button enable/disable based on conditions
@@ -471,75 +468,78 @@ const KittingDetails = ({ route }) => {
                 editable={false}
               />
 
-            <Text style={styles.label}>Internal SN</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="Enter Internal SN"
-              value={inputInternalSN}
-              onChangeText={setInputInternalSN}
-              autoFocus={true}
-            />
-            {internalSnError ? (
-              <Text style={styles.errorText}>{internalSnError}</Text>
-            ) : null}
+<Text style={styles.label}>Internal SN</Text>
+  <TextInput
+    style={styles.input}
+    placeholder="Enter Internal SN"
+    value={inputInternalSN}
+    onChangeText={setInputInternalSN}
+    autoFocus={true}
+  />
 
-              {internalSnData && internalSnData.qty_stock && (
-                <>
-                  <Text style={styles.label}>Qty Stock</Text>
-                  <TextInput
-                    style={styles.inactiveInput}
-                    value={internalSnData.qty_stock.toString()}
-                    editable={false}
-                  />
+  {/* Display error message if the internal_sn doesn't exist */}
+  {internalSnError ? (
+    <Text style={styles.errorText}>{internalSnError}</Text>
+  ) : null}
 
-                  <Text style={styles.label}>Remarks</Text>
-                  <View style={styles.pickerContainer}>
-                    <Picker
-                      selectedValue={remarks}
-                      onValueChange={(itemValue) => setRemarks(itemValue)}
-                      style={styles.picker}
-                    >
-                      <Picker.Item label="N/A" value="N/A" />
-                      <Picker.Item label="Full Kit" value="Full Kit" />
-                      <Picker.Item label="Shortage" value="Shortage" />
-                    </Picker>
-                  </View>
+  {/* Only show these fields if internal SN is valid and data exists */}
+  {internalSnData && (
+    <>
+      <Text style={styles.label}>Qty Stock</Text>
+      <TextInput
+        style={styles.inactiveInput}
+        value={internalSnData.qty_stock?.toString() || ''}
+        editable={false}
+      />
 
-                  <Text style={styles.label}>{remarks === 'Shortage' ? 'Qty Shortage' : 'Qty Issue'}</Text>
-                  <View style={styles.qtyControl}>
-                    <TouchableOpacity
-                      style={styles.qtyButton}
-                      onPress={() => setCurrentQtyIssue((prev) => Math.max(0, prev - 1))}
-                    >
-                      <Text style={styles.qtyButtonText}>-</Text>
-                    </TouchableOpacity>
+      <Text style={styles.label}>Remarks</Text>
+      <View style={styles.pickerContainer}>
+        <Picker
+          selectedValue={remarks}
+          onValueChange={(itemValue) => setRemarks(itemValue)}
+          style={styles.picker}
+        >
+          <Picker.Item label="N/A" value="N/A" />
+          <Picker.Item label="Full Kit" value="Full Kit" />
+          <Picker.Item label="Shortage" value="Shortage" />
+        </Picker>
+      </View>
 
-                    <TextInput
-                      style={styles.qtyInput}
-                      value={remarks === 'Shortage' ? qtyShortage.toString() : currentQtyIssue.toString()}
-                      onChangeText={(text) => remarks === 'Shortage' ? setQtyShortage(parseInt(text)) : setCurrentQtyIssue(parseInt(text))}
-                      keyboardType="numeric"
-                      maxLength={6}
-                    />
+      <Text style={styles.label}>{remarks === 'Shortage' ? 'Qty Shortage' : 'Qty Issue'}</Text>
+      <View style={styles.qtyControl}>
+        <TouchableOpacity
+          style={styles.qtyButton}
+          onPress={() => setCurrentQtyIssue((prev) => Math.max(0, prev - 1))}
+        >
+          <Text style={styles.qtyButtonText}>-</Text>
+        </TouchableOpacity>
 
-                    <TouchableOpacity
-                      style={styles.qtyButton}
-                      onPress={() => remarks === 'Shortage' ? setQtyShortage((prev) => prev + 1) : setCurrentQtyIssue((prev) => prev + 1)}
-                    >
-                      <Text style={styles.qtyButtonText}>+</Text>
-                    </TouchableOpacity>
-                  </View>
+        <TextInput
+          style={styles.qtyInput}
+          value={remarks === 'Shortage' ? qtyShortage.toString() : currentQtyIssue.toString()}
+          onChangeText={(text) => remarks === 'Shortage' ? setQtyShortage(parseInt(text)) : setCurrentQtyIssue(parseInt(text))}
+          keyboardType="numeric"
+          maxLength={6}
+        />
 
-                  <TouchableOpacity
-                    style={[styles.submitButton, isSubmitDisabled && styles.submitButtonDisabled]}
-                    onPress={handleSubmit}
-                    disabled={isSubmitDisabled}
-                  >
-                    <Text style={styles.submitButtonText}>Submit</Text>
-                  </TouchableOpacity>
-                </>
-              )}
-            </View>
+        <TouchableOpacity
+          style={styles.qtyButton}
+          onPress={() => remarks === 'Shortage' ? setQtyShortage((prev) => prev + 1) : setCurrentQtyIssue((prev) => prev + 1)}
+        >
+          <Text style={styles.qtyButtonText}>+</Text>
+        </TouchableOpacity>
+      </View>
+
+      <TouchableOpacity
+        style={[styles.submitButton, isSubmitDisabled && styles.submitButtonDisabled]}
+        onPress={handleSubmit}
+        disabled={isSubmitDisabled}
+      >
+        <Text style={styles.submitButtonText}>Submit</Text>
+      </TouchableOpacity>
+    </>
+  )}
+</View>
           </ScrollView>
         )}
       </View>
