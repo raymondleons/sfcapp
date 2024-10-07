@@ -1,34 +1,43 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Alert, TouchableOpacity, StatusBar, Image, TextInput } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Alert, TouchableOpacity, StatusBar, Image, TextInput, RefreshControl  } from 'react-native';
 import axios from 'axios';
 import { useNavigation } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import RNPrint from 'react-native-print';
 import { Picker } from '@react-native-picker/picker';
+import { useFocusEffect } from '@react-navigation/native';
+
 
 // Function to generate barcode base64 image
 const getBarcodeBase64 = async (text) => {
   try {
-    const response = await axios.get(
-      `https://bwipjs-api.metafloor.com/?bcid=code128&text=${encodeURIComponent(text)}&scale=2&height=8&includetext=false`,
+    const response = await fetch(
+      `https://bwipjs-api.metafloor.com/?bcid=code128&text=${encodeURIComponent(text)}&scale=2&height=10&includetext=false`,
       {
-        responseType: 'blob',
+        method: 'GET',
       }
     );
 
+    if (!response.ok) {
+      throw new Error('Network response was not ok');
+    }
+
+    const blob = await response.blob();
     const reader = new FileReader();
-    reader.readAsDataURL(response.data);
+
     return new Promise((resolve, reject) => {
       reader.onloadend = () => {
         resolve(reader.result);
       };
       reader.onerror = reject;
+      reader.readAsDataURL(blob);
     });
   } catch (error) {
     console.error('Error generating barcode:', error);
     return null;
   }
 };
+
 
 const KittingDetails = ({ route }) => {
   const { jobOrder, issueToArea } = route.params; // Retrieve jobOrder and issueToArea from the route params
@@ -46,6 +55,8 @@ const KittingDetails = ({ route }) => {
   const [locator, setLocator] = useState('');
   const [sublocator, setSubLocator] = useState('');
   const [internalSnError, setInternalSnError] = useState(''); // State untuk menyimpan pesan kesalahan
+  const [totalQty, setQtyIssued] = useState('');
+  const [refreshing, setRefreshing] = useState(false); // State for refresh control
 
 
   const navigation = useNavigation();
@@ -55,8 +66,20 @@ const KittingDetails = ({ route }) => {
     fetchUserData();
     fetchLocatorData();
     fetchSubLocatorData();
-    fetchInternalSnMasterData
+    fetchInternalSnMasterData();
+    fetchTotalQtyIssued();
   }, []);
+
+  useFocusEffect(
+    React.useCallback(() => {
+      fetchBOMData();
+      fetchLocatorData();
+      fetchSubLocatorData();
+      fetchInternalSnMasterData();
+      fetchTotalQtyIssued();
+    }, [])
+  );
+  
 
   const fetchUserData = async () => {
     try {
@@ -69,6 +92,27 @@ const KittingDetails = ({ route }) => {
       console.error('Error fetching user data:', error);
     }
   };
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    try {
+      // Panggil kembali fungsi yang diperlukan untuk merefresh data
+      await Promise.all([
+        fetchBOMData(),
+        fetchLocatorData(bomData[currentIndex]?.ITEM_SEGMENTS),
+        fetchSubLocatorData(bomData[currentIndex]?.ITEM_SEGMENTS),
+        fetchInternalSnMasterData(bomData[currentIndex]?.ITEM_SEGMENTS),
+        fetchTotalQtyIssued(bomData[currentIndex]?.ITEM_SEGMENTS)
+      ]);
+    } catch (error) {
+      console.error('Error refreshing data:', error);
+      Alert.alert('Error', 'Error refreshing data.');
+    } finally {
+      setRefreshing(false);
+    }
+  };
+  
+  
 
   // Function to get BOM data
   const fetchBOMData = async () => {
@@ -90,7 +134,6 @@ const KittingDetails = ({ route }) => {
         params: { part_number: partNumber },
       });
   
-      // Filter untuk mendapatkan data terbaru berdasarkan date_received dan time_received
       const latestLocator = response.data.reduce((latest, current) => {
         const currentDate = new Date(`${current.date_received} ${current.time_received}`);
         if (!latest || currentDate > new Date(`${latest.date_received} ${latest.time_received}`)) {
@@ -103,11 +146,11 @@ const KittingDetails = ({ route }) => {
         setLocator(latestLocator.location_rack);
       } else {
         console.warn('No location rack found for the part number:', partNumber);
-        setLocator('N/A'); // Atur ke string kosong jika tidak ditemukan
+        setLocator('N/A'); // Set to 'N/A' if not found
       }
     } catch (error) {
       console.error('Error fetching Locator data:', error);
-      setLocator('N/A'); // Menangani kesalahan
+      setLocator('N/A');
     }
   };
   
@@ -117,7 +160,6 @@ const KittingDetails = ({ route }) => {
         params: { part_number: partNumber },
       });
   
-      // Filter untuk mendapatkan data terbaru berdasarkan date_received dan time_received
       const latestSubLocator = response.data.reduce((latest, current) => {
         const currentDate = new Date(`${current.date_received} ${current.time_received}`);
         if (!latest || currentDate > new Date(`${latest.date_received} ${latest.time_received}`)) {
@@ -130,80 +172,97 @@ const KittingDetails = ({ route }) => {
         setSubLocator(latestSubLocator.remarks_received);
       } else {
         console.warn('No remarks received found for the part number:', partNumber);
-        setSubLocator('N/A'); // Atur ke string kosong jika tidak ditemukan
+        setSubLocator('N/A');
       }
     } catch (error) {
       console.error('Error fetching Sub Locator data:', error);
-      setSubLocator('N/A'); // Menangani kesalahan
+      setSubLocator('N/A');
     }
   };
 
-  
+  const fetchTotalQtyIssued = async (partNumber) => {
+    try {
+      console.log('Fetching total qty issued for jobOrder:', jobOrder, 'partNumber:', partNumber);
+      const response = await axios.get(`http://win-psfc.cei.com.sg:3000/api/material/kitting/total/${jobOrder}/${partNumber}`);
+      
+      console.log('API Response:', response.data);
+      
+      const totalQty = response.data.total_qty;
+      setQtyIssued(totalQty);
+    } catch (error) {
+      console.error(`Error fetching total Qty Issued for Job Order: ${jobOrder} and Part Number: ${partNumber}`, error);
+    }
+  };
+
+  useEffect(() => {
+    if (jobOrder && bomData[currentIndex]?.ITEM_SEGMENTS) {
+      fetchTotalQtyIssued(bomData[currentIndex]?.ITEM_SEGMENTS);
+    }
+  }, [jobOrder, bomData, currentIndex]);
+
   const fetchInternalSnData = async (partNumber) => {
     try {
-      const response = await axios.get(`http://win-psfc.cei.com.sg:3000/api/material/internal_sn/${partNumber}`);
-      if (response.data && response.data.material) {
-        setInternalSnData(response.data.material);
-        setSelectedMaterial({
-          internal_sn: response.data.material.internal_sn,
-          part_number: partNumber, // Ensure part_number comes from BOM data
-          po: response.data.material.po,
-          receipt_traveller: response.data.material.receipt_traveller,
-          mfg_date: response.data.material.mfg_date,
-          part_desc: response.data.material.part_desc
-        });
-      } else {
-        setInternalSnData(null);
-      }
-    } catch (error) {
-      setInternalSnData(null);
-    }
-  };
-
-  const fetchInternalSnMasterData = async (partNumber) => {
-    try {
-        // Menggunakan backticks untuk URL yang benar
-        const response = await axios.get(`http://win-psfc.cei.com.sg:3000/api/material/master/${partNumber}`, {
-            params: { part_number: partNumber },
-        });
-
-        // Check if the internal SN exists in the fetched data
-        const internalSnExists = response.data.some((item) => item.internal_sn === inputInternalSN);
-
-        if (internalSnExists) {
-            // If internal SN exists, set the data
-            const matchedData = response.data.find((item) => item.internal_sn === inputInternalSN);
-            setInternalSnData(matchedData);
+        const response = await axios.get(`http://win-psfc.cei.com.sg:3000/api/material/internal_sn/${partNumber}`);
+        if (response.data && response.data.material) {
+            setInternalSnData(response.data.material);
             setSelectedMaterial({
-                internal_sn: matchedData.internal_sn, // Use matchedData for internal_sn
+                internal_sn: response.data.material.internal_sn,
                 part_number: partNumber,
-                po: matchedData.po,
-                receipt_traveller: matchedData.receipt_traveller,
-                mfg_date: matchedData.mfg_date,
-                part_desc: matchedData.part_desc,
+                po: response.data.material.po,
+                receipt_traveller: response.data.material.receipt_traveller,
+                mfg_date: response.data.material.mfg_date,
+                part_desc: response.data.material.part_desc,
+                qty_stock: response.data.material.r3_stock || response.data.material.stock || 'N/A' // Mengambil dari r3_stock atau stock
             });
-            setInternalSnError(''); // Clear any error message
         } else {
-            // If internal SN does not exist, show error message and clear data
             setInternalSnData(null);
-            setInternalSnError('Internal SN tidak ada');
         }
     } catch (error) {
-        console.error('Error fetching Internal SN data:', error);
-        setInternalSnError('Internal SN tidak ada');
+        setInternalSnData(null);
     }
-};  
-  
-  useEffect(() => {
-    if (inputInternalSN.length >= 3) {
-      fetchInternalSnMasterData(bomData[currentIndex]?.ITEM_SEGMENTS); // Fetch based on current part number
-    }
-  }, [inputInternalSN, currentIndex]);
-  
+};
+
+const fetchInternalSnMasterData = async (partNumber) => {
+  try {
+      const response = await axios.get(`http://win-psfc.cei.com.sg:3000/api/material/master/${partNumber}`, {
+          params: { part_number: partNumber },
+      });
+
+      const internalSnExists = response.data.some((item) => item.internal_sn === inputInternalSN);
+
+      if (internalSnExists) {
+          const matchedData = response.data.find((item) => item.internal_sn === inputInternalSN);
+          setInternalSnData(matchedData);
+          setSelectedMaterial({
+              internal_sn: matchedData.internal_sn,
+              part_number: partNumber,
+              po: matchedData.po,
+              receipt_traveller: matchedData.receipt_traveller,
+              mfg_date: matchedData.mfg_date,
+              part_desc: matchedData.part_desc,
+              qty_stock: matchedData.r3_stock !== null && matchedData.r3_stock !== undefined 
+                          ? matchedData.r3_stock 
+                          : (matchedData.stock || 'N/A') // Prioritizing r3_stock first, then stock if r3_stock is not available
+          });
+          setInternalSnError('');
+      } else {
+          setInternalSnData(null);
+          setInternalSnError('Internal SN tidak ada');
+      }
+  } catch (error) {
+      console.error('Error fetching Internal SN data:', error);
+      setInternalSnError('Internal SN tidak ada');
+  }
+};
 
   useEffect(() => {
-    // Set submit button enable/disable based on conditions
-    if (remarks === 'Shortage' || (internalSnData && currentQtyIssue > 0 && currentQtyIssue <= internalSnData.qty_stock)) {
+    if (inputInternalSN.length >= 3) {
+      fetchInternalSnMasterData(bomData[currentIndex]?.ITEM_SEGMENTS);
+    }
+  }, [inputInternalSN, currentIndex]);
+
+  useEffect(() => {
+    if (remarks === 'Shortage' || (internalSnData && currentQtyIssue > 0 && currentQtyIssue <= internalSnData.r3_stock )) {
       setIsSubmitDisabled(false);
     } else {
       setIsSubmitDisabled(true);
@@ -220,56 +279,60 @@ const KittingDetails = ({ route }) => {
           part_number: bomData[currentIndex]?.ITEM_SEGMENTS,
           qty_issued: remarks === 'Shortage' ? 0 : currentQtyIssue,
           qty_shortage: remarks === 'Shortage' ? qtyShortage : 0,
-          issue_to: bomData[currentIndex]?.SUPPLY_SUBINVENTORY,
-          remarks: remarks, // Include remarks in the submission
+          issue_to: issueToArea, // Make sure this is correctly passed
+          remarks: remarks,
           kitting_badge: kittingBadge,
           kitting_scanned_datetime: currentDateTime,
-          model: bomData[currentIndex]?.FG
+          model: bomData[currentIndex]?.FG_NAME,
         };
 
-        if (!dataToSend.internal_sn || !dataToSend.part_number || !dataToSend.issue_to || !dataToSend.remarks) {
-          Alert.alert('Error', 'Please make sure all fields are filled out.');
-          return;
-        }
+            if (!dataToSend.internal_sn || !dataToSend.part_number || !dataToSend.issue_to || !dataToSend.remarks) {
+                Alert.alert('Error', 'Please make sure all fields are filled out.');
+                return;
+            }
 
-        const response = await axios.post('http://win-psfc.cei.com.sg:3000/api/material/kitting/scanned', dataToSend);
+            const response = await axios.post('http://win-psfc.cei.com.sg:3000/api/material/kitting/scanned', dataToSend);
 
-        if (response.status === 201) {
-          if (remarks === 'Shortage') {
-            Alert.alert('Success', 'Material submitted as Shortage.');
-            resetForm();
-            handleNextPart(); // Move to the next part number without printing
-          } else {
-            await handlePrintLabel();
-            Alert.alert('Success', 'Material successfully submitted and label printed.');
-            resetForm();
-            handleNextPart(); // Move to the next part number after printing
-          }
+            if (response.status === 201) {
+                if (remarks === 'Shortage') {
+                    Alert.alert('Success', 'Material submitted as Shortage.');
+                    resetForm();
+                    handleNextPart();
+                } else {
+                    await handlePrintLabel();
+                    Alert.alert('Success', 'Material successfully submitted and label printed.');
+                    resetForm();
+
+                    if (currentQtyIssue === bomData[currentIndex]?.QUANTITY_OPEN) {
+                        handleNextPart();
+                    }
+                }
+            }
+        } catch (error) {
+            console.error('Error submitting scanned data:', error.response ? error.response.data : error.message);
+            Alert.alert('Error', 'Failed to submit scanned data.');
         }
-      } catch (error) {
-        console.error('Error submitting scanned data:', error.response ? error.response.data : error.message);
-        Alert.alert('Error', 'Failed to submit scanned data.');
-      }
     }
-  };
+};
+
+  
 
   const resetForm = () => {
-    // Clear form values after submission
     setInputInternalSN('');
     setRemarks('N/A');
     setCurrentQtyIssue(0);
     setQtyShortage(0);
-    setSelectedMaterial(null); // Reset selected material
-    setInternalSnData(null); // Clear internal SN data
+    setSelectedMaterial(null);
+    setInternalSnData(null);
   };
 
   const handleNextPart = () => {
     if (currentIndex < bomData.length - 1) {
       setCurrentIndex(currentIndex + 1);
-      fetchInternalSnData(bomData[currentIndex + 1].ITEM_SEGMENTS); // Fetch next part number
+      fetchInternalSnData(bomData[currentIndex + 1].ITEM_SEGMENTS);
     } else {
       Alert.alert("Info", "All part numbers have been processed.");
-      navigation.goBack(); // Navigate back if all parts are processed
+      navigation.goBack();
     }
   };
 
@@ -279,28 +342,24 @@ const KittingDetails = ({ route }) => {
       return;
     }
 
-    // Generate barcode for Internal SN
     const barcodeInternalSNBase64 = await getBarcodeBase64(selectedMaterial.internal_sn);
     if (!barcodeInternalSNBase64) {
       Alert.alert('Error', 'Failed to generate barcode for Internal SN.');
       return;
     }
 
-    // Generate barcode for Part Number (Ensure part_number is not the same as internal_sn)
     const barcodePartNumberBase64 = await getBarcodeBase64(bomData[currentIndex]?.ITEM_SEGMENTS);
     if (!barcodePartNumberBase64) {
       Alert.alert('Error', 'Failed to generate barcode for Part Number.');
       return;
     }
 
-    // Generate barcode for PO
     const barcodePOBase64 = await getBarcodeBase64(selectedMaterial.po);
     if (!barcodePOBase64) {
       Alert.alert('Error', 'Failed to generate barcode for PO.');
       return;
     }
 
-    // Generate barcode for Receipt Traveller
     const barcodeRTBase64 = await getBarcodeBase64(selectedMaterial.receipt_traveller);
     if (!barcodeRTBase64) {
       Alert.alert('Error', 'Failed to generate barcode for RT.');
@@ -424,7 +483,10 @@ const KittingDetails = ({ route }) => {
         {loading ? (
           <ActivityIndicator size="large" color="#00d163" />
         ) : (
-          <ScrollView>
+          
+          <ScrollView refreshControl={
+    <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+  }>
             <View style={styles.card}>
               <Text style={styles.label}>Job Order</Text>
               <TextInput
@@ -468,6 +530,14 @@ const KittingDetails = ({ route }) => {
                 editable={false}
               />
 
+            <Text style={styles.label}>Qty Issued</Text>
+            <TextInput
+                style={styles.inactiveInput}
+                value={totalQty.toString()} // Konversi totalQty ke string
+                editable={false}
+              />
+
+
 <Text style={styles.label}>Internal SN</Text>
   <TextInput
     style={styles.input}
@@ -488,9 +558,10 @@ const KittingDetails = ({ route }) => {
       <Text style={styles.label}>Qty Stock</Text>
       <TextInput
         style={styles.inactiveInput}
-        value={internalSnData.qty_stock?.toString() || ''}
+        value={internalSnData?.r3_stock?.toString() || ''}
         editable={false}
       />
+
 
       <Text style={styles.label}>Remarks</Text>
       <View style={styles.pickerContainer}>
