@@ -11,15 +11,28 @@ import { useFocusEffect } from '@react-navigation/native';
 // Function to generate barcode base64 image
 const getBarcodeBase64 = async (text) => {
   try {
-    const response = await fetch(
-      `https://bwipjs-api.metafloor.com/?bcid=code128&text=${encodeURIComponent(text)}&scale=2&height=10&includetext=false`,
-      {
-        method: 'GET',
-      }
-    );
+    // Validate that the text is not empty
+    if (!text || text.trim() === '') {
+      console.warn('The text for barcode generation is empty. Skipping barcode generation.');
+      return null;
+    }
+
+    // Log the text parameter before making the request
+    console.log('Generating barcode for text:', text);
+
+    // Construct the URL with the encoded text
+    const url = `https://bwipjs-api.metafloor.com/?bcid=code128&text=${encodeURIComponent(text)}&scale=2&height=10&includetext=false`;
+
+    // Log the full URL to see if there are any issues
+    console.log('Barcode API Request URL:', url);
+
+    const response = await fetch(url, {
+      method: 'GET',
+    });
 
     if (!response.ok) {
-      throw new Error('Network response was not ok');
+      console.error(`Error: ${response.status} ${response.statusText}`);
+      throw new Error(`Network response was not ok. Status: ${response.status}`);
     }
 
     const blob = await response.blob();
@@ -29,7 +42,10 @@ const getBarcodeBase64 = async (text) => {
       reader.onloadend = () => {
         resolve(reader.result);
       };
-      reader.onerror = reject;
+      reader.onerror = (err) => {
+        console.error('Error reading blob as base64:', err);
+        reject(err);
+      };
       reader.readAsDataURL(blob);
     });
   } catch (error) {
@@ -342,27 +358,54 @@ const fetchInternalSnMasterData = async (partNumber) => {
       return;
     }
 
-    const barcodeInternalSNBase64 = await getBarcodeBase64(selectedMaterial.internal_sn);
+    // Log and validate each field before generating a barcode
+    const internalSNText = selectedMaterial.internal_sn;
+    const partNumberText = bomData[currentIndex]?.ITEM_SEGMENTS;
+    const poText = selectedMaterial.po;
+    const rtText = selectedMaterial.receipt_traveller;
+
+    if (!internalSNText) {
+      console.warn('Internal SN is empty. Skipping barcode generation for Internal SN.');
+      return;
+    }
+
+    if (!partNumberText) {
+      console.warn('Part Number is empty. Skipping barcode generation for Part Number.');
+      return;
+    }
+
+    if (!poText) {
+      console.warn('PO is empty. Skipping barcode generation for PO.');
+      return;
+    }
+
+    if (!rtText) {
+      console.warn('Receipt Traveller is empty. Skipping barcode generation for Receipt Traveller.');
+      return;
+    }
+
+    // Generate barcodes only if the values are valid
+    const barcodeInternalSNBase64 = await getBarcodeBase64(internalSNText);
     if (!barcodeInternalSNBase64) {
       Alert.alert('Error', 'Failed to generate barcode for Internal SN.');
       return;
     }
 
-    const barcodePartNumberBase64 = await getBarcodeBase64(bomData[currentIndex]?.ITEM_SEGMENTS);
+    const barcodePartNumberBase64 = await getBarcodeBase64(partNumberText);
     if (!barcodePartNumberBase64) {
       Alert.alert('Error', 'Failed to generate barcode for Part Number.');
       return;
     }
 
-    const barcodePOBase64 = await getBarcodeBase64(selectedMaterial.po);
+    const barcodePOBase64 = await getBarcodeBase64(poText);
     if (!barcodePOBase64) {
       Alert.alert('Error', 'Failed to generate barcode for PO.');
       return;
     }
 
-    const barcodeRTBase64 = await getBarcodeBase64(selectedMaterial.receipt_traveller);
+    const barcodeRTBase64 = await getBarcodeBase64(rtText);
     if (!barcodeRTBase64) {
-      Alert.alert('Error', 'Failed to generate barcode for RT.');
+      Alert.alert('Error', 'Failed to generate barcode for Receipt Traveller.');
       return;
     }
 
@@ -409,7 +452,7 @@ const fetchInternalSnMasterData = async (partNumber) => {
               </td>
             </tr>
             <tr>
-              <td class="small-text" style="padding-top:2px;">P/N: ${bomData[currentIndex]?.ITEM_SEGMENTS}</td>
+              <td class="small-text" style="padding-top:2px;">P/N: ${partNumberText}</td>
             </tr>
             <tr>
               <td colspan="2" class="small-text" style="padding-top:2px;">
@@ -417,7 +460,7 @@ const fetchInternalSnMasterData = async (partNumber) => {
               </td>
             </tr>
             <tr>
-              <td class="small-text" style="padding-top:2px;">Internal S/N: ${selectedMaterial.internal_sn}</td>
+              <td class="small-text" style="padding-top:2px;">Internal S/N: ${internalSNText}</td>
             </tr>
             <tr>
               <td colspan="2" class="small-text" style="padding-top:2px;">
@@ -425,7 +468,7 @@ const fetchInternalSnMasterData = async (partNumber) => {
               </td>
             </tr>
             <tr>
-              <td class="small-text" style="padding-top:2px;">PO: ${selectedMaterial.po}</td>
+              <td class="small-text" style="padding-top:2px;">PO: ${poText}</td>
             </tr>
             <tr>
               <td colspan="2" class="small-text" style="padding-top:2px;">
@@ -433,7 +476,7 @@ const fetchInternalSnMasterData = async (partNumber) => {
               </td>
             </tr>
             <tr class="table-row">
-              <td class="small-text" style="padding-top:2px;">RT: ${selectedMaterial.receipt_traveller}</td>
+              <td class="small-text" style="padding-top:2px;">RT: ${rtText}</td>
               <td class="small-text" style="padding-top:2px; padding-left: 33px;">Date: ${currentDate}</td>
             </tr>
             <tr class="table-row">
@@ -460,6 +503,7 @@ const fetchInternalSnMasterData = async (partNumber) => {
       Alert.alert('Error', 'Failed to print label.');
     }
   };
+
 
   const formatDate = (date) => {
     const day = (`0${date.getDate()}`).slice(-2);
