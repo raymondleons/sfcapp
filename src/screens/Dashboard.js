@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, TextInput, StyleSheet, Image, TouchableOpacity, ScrollView, ToastAndroid, Alert, StatusBar } from 'react-native';
+import { View, Text, TextInput, StyleSheet, Image, TouchableOpacity, ScrollView, ToastAndroid, Alert, StatusBar, Modal } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import BottomNavbar from '../components/BottomNavbar';
@@ -26,18 +26,42 @@ const Dashboard = () => {
                 const data = await AsyncStorage.getItem('user_data');
                 if (data) {
                     const parsedData = JSON.parse(data);
-                    console.log('User Data:', parsedData); // Debug log untuk memastikan data
+                    console.log('User Data:', parsedData);
                     setUserData(parsedData);
                     fetchMaterialShortageData();
                     fetchMaterialData(parsedData.badge, page);
+                } else {
+                    // Jika user data tidak ditemukan, arahkan ke login
+                    navigation.reset({
+                        index: 0,
+                        routes: [{ name: 'Login' }],
+                    });
                 }
             } catch (error) {
                 console.error('Error fetching user data:', error);
+            } finally {
+                setLoading(false);
             }
         };
     
         fetchUserData();
-    }, [page]);
+    }, [navigation, page]);
+    
+    const formatDate = (isoDateString) => {
+        const date = new Date(isoDateString);
+        
+        const day = String(date.getDate()).padStart(2, '0'); // Dapatkan tanggal dengan 2 digit
+        const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+        const month = monthNames[date.getMonth()]; // Ambil nama bulan sesuai index
+        const year = date.getFullYear(); // Dapatkan tahun
+        
+        const hours = String(date.getHours()).padStart(2, '0'); // Ambil jam dalam format 2 digit
+        const minutes = String(date.getMinutes()).padStart(2, '0'); // Ambil menit dalam format 2 digit
+        const seconds = String(date.getSeconds()).padStart(2, '0'); // Ambil detik dalam format 2 digit
+        
+        return `${day}-${month}-${year} ${hours}:${minutes}:${seconds}`;
+      };
+      
 
     const fetchMaterialData = async (badge, page) => {
         try {
@@ -64,7 +88,7 @@ const Dashboard = () => {
 
     const fetchMaterialShortageData = async () => {
         try {
-            const response = await fetch(`http://win-psfc.cei.com.sg:3000/api/material/material-shortage/older-than-7-days`);
+            const response = await fetch(`http://win-psfc.cei.com.sg:3000/api/material/shortages`);
             const data = await response.json();
             setMaterialShortage(data.slice(0, 3));
         } catch (error) {
@@ -98,7 +122,11 @@ const Dashboard = () => {
                         onPress: async () => {
                             await AsyncStorage.clear();
                             ToastAndroid.show('Logout successful!', ToastAndroid.SHORT);
-                            navigation.replace('Login');
+                            // Reset navigasi ke halaman Login setelah logout
+                            navigation.reset({
+                                index: 0,
+                                routes: [{ name: 'Login' }],
+                            });
                         },
                         style: 'destructive',
                     },
@@ -108,7 +136,7 @@ const Dashboard = () => {
         } catch (error) {
             Alert.alert('Error', 'Failed to log out. Please try again.');
         }
-    };
+    };   
 
     const handleLoadMore = () => {
         if (hasMore) {
@@ -155,6 +183,19 @@ const Dashboard = () => {
             </View>
         </View>
     );
+
+    // Tambahkan state modal untuk mengontrol visibilitas modal
+const [modalVisible, setModalVisible] = useState(false); // State for modal visibility
+
+// Fungsi untuk membuka modal
+const handleOpenModal = () => {
+    setModalVisible(true);
+};
+
+// Fungsi untuk menutup modal
+const handleCloseModal = () => {
+    setModalVisible(false);
+};
 
     return (
         <View style={styles.container}>
@@ -216,7 +257,7 @@ const Dashboard = () => {
             <Text style={[styles.iconText, styles.greenText]}>Receiving</Text>
         </TouchableOpacity>
     )}
-
+    
     {shouldShowMenu('STORE') && (
         <TouchableOpacity style={styles.iconItem} onPress={() => navigation.navigate('Kitting')}>
             <View style={styles.iconCircle}>
@@ -226,62 +267,32 @@ const Dashboard = () => {
         </TouchableOpacity>
     )}
 
-    {shouldShowMenu('STORE') && (
-        <TouchableOpacity style={styles.iconItem} onPress={() => navigation.navigate('TransferToStore')}>
-            <View style={styles.iconCircle}>
-                <Image source={require('../assets/icon/transfer.png')} style={styles.sliderIcon} />
-            </View>
-            <Text style={[styles.iconText, styles.greenText]}>Transfer to Store</Text>
-        </TouchableOpacity>
-    )}
-
-{shouldShowMenu('STORE') && (
-        <TouchableOpacity style={styles.iconItem} onPress={() => navigation.navigate('TransferToIQC')}>
-            <View style={styles.iconCircle}>
-                <Image source={require('../assets/icon/inspection.png')} style={styles.sliderIcon} />
-            </View>
-            <Text style={[styles.iconText, styles.greenText]}>Transfer to IQC</Text>
-        </TouchableOpacity>
-    )}
-
 {shouldShowMenu('IQC') && (
         <TouchableOpacity style={styles.iconItem} onPress={() => navigation.navigate('ReceivingToIQC')}>
             <View style={styles.iconCircle}>
                 <Image source={require('../assets/icon/received.png')} style={styles.sliderIcon} />
             </View>
-            <Text style={[styles.iconText, styles.greenText]}>Receiving IQC</Text>
+            <Text style={[styles.iconText, styles.greenText, { textAlign: 'center' }]}>Receiving IQC</Text>
         </TouchableOpacity>
-    )}
+                    )}
+
 
             {shouldShowMenu('STORE') && (
                     <TouchableOpacity 
                         style={[styles.iconItem, { alignItems: 'center'  }]}
-                        onPress={() => navigation.navigate('Receiving')}
+                        onPress={() => navigation.navigate('StockCard')}
                     >
                         <View style={styles.iconCircle}>
                             <Image source={require('../assets/icon/in-stock.png')} style={styles.sliderIcon} />
                         </View>
-                        <Text style={[styles.iconText, styles.greenText, { textAlign: 'center' }]}>Check Stock</Text>
+                        <Text style={[styles.iconText, styles.greenText, { textAlign: 'center' }]}>Stock Card</Text>
                     </TouchableOpacity>
             )}
-
-{shouldShowMenu('STORE') && (
-                    <TouchableOpacity 
-                        style={[styles.iconItem, { lignItems: 'center'  }]}
-                        onPress={() => navigation.navigate('Receiving')}
-                    >
-                        <View style={styles.iconCircle}>
-                            <Image source={require('../assets/icon/receiving.png')} style={styles.sliderIcon} />
-                        </View>
-                        <Text style={[styles.iconText, styles.greenText, { textAlign: 'center' }]}>Stock {"\n"} Replenishment</Text>
-                    </TouchableOpacity>
-
-)}
                     
                     {shouldShowMenu('STORE') && (
                     <TouchableOpacity 
                         style={styles.iconItem} 
-                        onPress={() => navigation.navigate('MaterialShortageScreen')}
+                        onPress={() => navigation.navigate('Shortage')}
                     >
                         <View style={styles.iconCircle}>
                             <Image source={require('../assets/icon/shortage.png')} style={styles.sliderIcon} />
@@ -290,18 +301,21 @@ const Dashboard = () => {
                     </TouchableOpacity>
                     )}
 
-                    {shouldShowMenu('STORE') && (
+                {shouldShowMenu('STORE') && (
                     <TouchableOpacity 
-                        style={styles.iconItem} 
-                        onPress={handleInactiveIconClick}
+                        style={[styles.iconItem, { marginLeft: 10 }]} 
+                        onPress={handleOpenModal}
                     >
-                        <View style={[styles.iconCircle, styles.inactiveIcon]}>
-                            <Image source={require('../assets/icon/preparation.png')} style={styles.sliderIcon} />
+                        <View style={styles.iconCircle}>
+                            <Image source={require('../assets/icon/all-menu.png')} style={styles.sliderIcon} />
                         </View>
-                        <Text style={[styles.iconText, styles.inactiveText]}>Preparation</Text>
+                        <Text style={[styles.iconText, styles.greenText]}>All</Text>
                     </TouchableOpacity>
                     )}
+            
                 </ScrollView>
+
+                
 
                  {/* Material Shortage Section */}
                 {/* Pastikan Material Shortage tidak tampil jika area_affected adalah IQC */}
@@ -330,8 +344,9 @@ const Dashboard = () => {
                                     </View>
                                     <View style={styles.materialTextContainer}>
                                         <Text style={styles.materialTitle}>{material.part_number}</Text>
-                                        <Text style={styles.materialSubtitle}>{material.part_desc}</Text>
-                                        <Text style={styles.materialDate}>Missed on: {material.date_missed}</Text>
+                                        <Text style={styles.materialDate}>Job Order: {material.job_order}</Text>
+                                        <Text style={styles.materialDate}>Qty Shortage: {material.qty_shortage} Pcs</Text>
+                                        <Text style={styles.materialDate}>Missed on: {formatDate(material.kitting_scanned_datetime)}</Text>
                                     </View>
                                 </TouchableOpacity>
                             ))
@@ -344,43 +359,42 @@ const Dashboard = () => {
                 )}
 
                 {/* Recent Materials Section */}
-                {/* Pastikan Recents tidak tampil jika area_affected adalah IQC */}
-                {userData.area_affected !== 'IQC' && (
-                    <View style={styles.materialsContainer}>
-                        <Text style={styles.materialsTitle}>Recents</Text>
-                        {loading ? (
-                            <>
-                                <SkeletonPlaceholder />
-                                <SkeletonPlaceholder />
-                                <SkeletonPlaceholder />
-                            </>
-                        ) : materials.length > 0 ? (
-                            materials.map((material) => (
-                                <View key={material.id} style={styles.materialCard}>
-                                    <Image
-                                        source={{ uri: `http://10.64.3.1/SFC/PTST.Batam/${material.gambar}` }}
-                                        style={styles.materialImage}
-                                    />
-                                    <View style={styles.materialTextContainer}>
-                                        <Text style={styles.materialTitle}>{material.internal_sn}</Text>
-                                        <Text style={styles.materialSubtitle}>{material.part_desc}</Text>
-                                    </View>
-                                    <TouchableOpacity style={styles.moreOptionsContainer}>
-                                        <Image
-                                            source={require('../assets/icon/more-option.png')}
-                                            style={styles.moreOptionsIcon}
-                                        />
-                                    </TouchableOpacity>
-                                </View>
-                            ))
-                        ) : (
-                            <View style={styles.noDataContainer}>
-                                <Text style={styles.noDataText}>No data available</Text>
-                            </View>
-                        )}
-                    </View>
-                )}
-
+{/* Pastikan Recents tidak tampil jika area_affected adalah IQC */}
+{userData.area_affected !== 'IQC' && (
+  <View style={styles.materialsContainer}>
+    <Text style={styles.materialsTitle}>Recents</Text>
+    {loading ? (
+      <>
+        <SkeletonPlaceholder />
+        <SkeletonPlaceholder />
+        <SkeletonPlaceholder />
+      </>
+    ) : materials.length > 0 ? (
+      materials.slice(0, 5).map((material) => ( // Batasi hanya 5 item
+        <View key={material.id} style={styles.materialCard}>
+          <Image
+            source={{ uri: `http://10.64.3.1/SFC/PTST.Batam/${material.gambar}` }}
+            style={styles.materialImage}
+          />
+          <View style={styles.materialTextContainer}>
+            <Text style={styles.materialTitle}>{material.internal_sn}</Text>
+            <Text style={styles.materialSubtitle}>{material.part_desc}</Text>
+          </View>
+          <TouchableOpacity style={styles.moreOptionsContainer}>
+            <Image
+              source={require('../assets/icon/more-option.png')}
+              style={styles.moreOptionsIcon}
+            />
+          </TouchableOpacity>
+        </View>
+      ))
+    ) : (
+      <View style={styles.noDataContainer}>
+        <Text style={styles.noDataText}>No data available</Text>
+      </View>
+    )}
+  </View>
+)}
                 {/* Tutorial Section */}
                 <View style={styles.tutorialContainer}>
                     <Text style={styles.tutorialTitle}>Tutorial</Text>
@@ -429,9 +443,127 @@ const Dashboard = () => {
                     <Text style={styles.footerText}>That's all for now!</Text>
                 </View>
             </ScrollView>
+            {/* Modal showing all menus */}
+<Modal
+    animationType="slide"
+    transparent={true}
+    visible={modalVisible}
+    onRequestClose={handleCloseModal}
+>
+    {/* TouchableOpacity for closing the modal when tapping outside the modal content */}
+    <TouchableOpacity 
+        style={styles.modalContainer} 
+        activeOpacity={1} 
+        onPress={handleCloseModal}
+    >
+        {/* Prevent modal content from closing when touched */}
+        <TouchableOpacity 
+            style={styles.modalContent} 
+            activeOpacity={1} 
+            onPress={() => {}}
+        >
+            {/* Gray line centered below */}
+            <View style={styles.centeredGrayLineContainer}>
+                <View style={styles.grayLine} />
+            </View>
+
+            {/* "All Menu" text aligned to the left */}
+            <Text style={styles.allMenuText}>All Menu</Text>
+
+            {/* ScrollView containing menu items */}
+            <ScrollView contentContainerStyle={styles.iconGrid}>
+                <TouchableOpacity style={styles.iconItemModal}>
+                    <View style={styles.iconCircle}>
+                        <Image source={require('../assets/icon/receiving.png')} style={styles.iconImage} />
+                    </View>
+                    <Text style={[styles.iconText, styles.greenText, { textAlign: 'center' }]}>Receiving</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity style={styles.iconItemModal} onPress={() => navigation.navigate('Kitting')}>
+                    <View style={styles.iconCircle}>
+                        <Image source={require('../assets/icon/kitting.png')} style={styles.iconImage} />
+                    </View>
+                    <Text style={[styles.iconText, styles.greenText, { textAlign: 'center' }]}>Kitting</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity 
+                        style={[styles.iconItemModal, { alignItems: 'center'  }]}
+                        onPress={() => navigation.navigate('Receiving')}
+                    >
+                        <View style={styles.iconCircle}>
+                            <Image source={require('../assets/icon/in-stock.png')} style={styles.sliderIcon} />
+                        </View>
+                        <Text style={[styles.iconText, styles.greenText, { textAlign: 'center' }]}>Check Stock</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity 
+                        style={styles.iconItemModal} 
+                        onPress={() => navigation.navigate('MaterialShortageScreen')}
+                    >
+                        <View style={styles.iconCircle}>
+                            <Image source={require('../assets/icon/shortage.png')} style={styles.sliderIcon} />
+                        </View>
+                        <Text style={[styles.iconText, styles.greenText]}>Shortage</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity 
+                        style={[styles.iconItemModal, { lignItems: 'center'  }]}
+                        onPress={() => navigation.navigate('Receiving')}
+                    >
+                        <View style={styles.iconCircle}>
+                            <Image source={require('../assets/icon/preparation.png')} style={styles.sliderIcon} />
+                        </View>
+                        <Text style={[styles.iconText, styles.greenText, { textAlign: 'center' }]}>Transfer to IQC</Text>
+                    </TouchableOpacity>
+
+                    {shouldShowMenu('IQC') && (
+        <TouchableOpacity style={styles.iconItemModal} onPress={() => navigation.navigate('ReceivingToIQC')}>
+            <View style={styles.iconCircle}>
+                <Image source={require('../assets/icon/received.png')} style={styles.sliderIcon} />
+            </View>
+            <Text style={[styles.iconText, styles.greenText, { textAlign: 'center' }]}>Receiving IQC</Text>
+        </TouchableOpacity>
+                    )}
+
+            <TouchableOpacity style={styles.iconItemModal} onPress={() => navigation.navigate('TransferToStore')}>
+                <View style={styles.iconCircle}>
+                    <Image source={require('../assets/icon/transfer.png')} style={styles.sliderIcon} />
+                </View>
+                <Text style={[styles.iconText, styles.greenText, { textAlign: 'center' }]}>Transfer to Store</Text>
+            </TouchableOpacity>
+
+        <TouchableOpacity 
+                        style={[styles.iconItemModal, { lignItems: 'center'  }]}
+                        onPress={() => navigation.navigate('StockReplenishment')}
+                    >
+                        <View style={styles.iconCircle}>
+                            <Image source={require('../assets/icon/replacement.png')} style={styles.sliderIcon} />
+                        </View>
+                        <Text style={[styles.iconText, styles.greenText, { textAlign: 'center' }]}>Stock Replenishment</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity 
+                        style={[styles.iconItemModal, { lignItems: 'center'  }]}
+                        onPress={() => navigation.navigate('StockReplenishment')}
+                    >
+                        <View style={styles.iconCircle}>
+                            <Image source={require('../assets/icon/work-plan.png')} style={styles.sliderIcon} />
+                        </View>
+                        <Text style={[styles.iconText, styles.greenText, { textAlign: 'center' }]}>Preparation</Text>
+                    </TouchableOpacity>
+
+                {/* Add more menu items as necessary */}
+            </ScrollView>
+        </TouchableOpacity>
+    </TouchableOpacity>
+</Modal>
+
+            
             <BottomNavbar navigation={navigation} />
         </View>
     );
+
+    
 };
 
 const styles = StyleSheet.create({
@@ -476,7 +608,7 @@ const styles = StyleSheet.create({
     },
     userNameText: {
         color: '#ffffff',
-        fontSize: 18,
+        fontSize: 20,
         fontWeight: 'bold',
         marginTop: 5,
     },
@@ -527,11 +659,16 @@ const styles = StyleSheet.create({
         marginRight: 25,
         marginTop: 10,
     },
+    iconItemModal: {
+        width: '30%', // 22% width to fit 4 icons per row
+        marginBottom: 20,
+        alignItems: 'center',
+    },
     iconCircle: {
         width: 70,
         height: 70,
         borderRadius: 35,
-        backgroundColor: '#ffffff',
+        backgroundColor: '#daefdf',
         justifyContent: 'center',
         alignItems: 'center',
         marginBottom: 10,
@@ -736,6 +873,45 @@ const styles = StyleSheet.create({
     footerText: {
         fontSize: 16,
         color: '#B4B4B8',
+    },
+    modalContainer: {
+        flex: 1,
+        justifyContent: 'flex-end',
+        backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    },
+    modalContent: {
+        backgroundColor: '#fff',
+        borderTopLeftRadius: 20,
+        borderTopRightRadius: 20,
+        padding: 20,
+        maxHeight: '60%',
+    },
+    allMenuText: {
+        fontSize: 18,
+        fontWeight: 'bold',
+        color: '#333',
+        textAlign: 'left', // Aligns "All Menu" text to the left
+        marginBottom: 10,
+    },
+    centeredGrayLineContainer: {
+        alignItems: 'center', // Centers the gray line
+        marginBottom: 20,
+    },
+    grayLine: {
+        width: 50,
+        height: 5,
+        backgroundColor: '#e0e0e0', // Light gray color
+        borderRadius: 2.5,
+    },
+    iconGrid: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        justifyContent: 'space-between', // Ensure even spacing between the items
+        paddingHorizontal: 10, // Adjust padding as needed
+    },
+    iconImage: {
+        width: 40,
+        height: 40,
     },
 });
 
