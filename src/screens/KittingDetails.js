@@ -287,20 +287,20 @@ const fetchInternalSnMasterData = async (partNumber) => {
 
   const handleSubmit = async () => {
     if (!isSubmitDisabled) {
-      try {
-        const currentDateTime = new Date().toISOString();
-        const dataToSend = {
-          job_order: jobOrder,
-          internal_sn: internalSnData?.internal_sn,
-          part_number: bomData[currentIndex]?.ITEM_SEGMENTS,
-          qty_issued: remarks === 'Shortage' ? 0 : currentQtyIssue,
-          qty_shortage: remarks === 'Shortage' ? qtyShortage : 0,
-          issue_to: issueToArea, // Make sure this is correctly passed
-          remarks: remarks,
-          kitting_badge: kittingBadge,
-          kitting_scanned_datetime: currentDateTime,
-          model: bomData[currentIndex]?.FG_NAME,
-        };
+        try {
+            const currentDateTime = new Date().toISOString();
+            const dataToSend = {
+                job_order: jobOrder,
+                internal_sn: internalSnData?.internal_sn,
+                part_number: bomData[currentIndex]?.ITEM_SEGMENTS,
+                qty_issued: remarks === 'Shortage' ? 0 : currentQtyIssue,
+                qty_shortage: remarks === 'Shortage' ? qtyShortage : 0,
+                issue_to: issueToArea,
+                remarks: remarks,
+                kitting_badge: kittingBadge,
+                kitting_scanned_datetime: currentDateTime,
+                model: bomData[currentIndex]?.FG_NAME
+            };
 
             if (!dataToSend.internal_sn || !dataToSend.part_number || !dataToSend.issue_to || !dataToSend.remarks) {
                 Alert.alert('Error', 'Please make sure all fields are filled out.');
@@ -330,8 +330,6 @@ const fetchInternalSnMasterData = async (partNumber) => {
         }
     }
 };
-
-  
 
   const resetForm = () => {
     setInputInternalSN('');
