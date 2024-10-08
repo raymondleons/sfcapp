@@ -266,7 +266,7 @@ const handleAddNew = async () => {
                     <TextInput
                         ref={remarksRef}
                         style={styles.input}
-                        placeholder="Remarks"
+                        placeholder="Sub Location"
                         value={remarks}
                         onChangeText={text => setRemarks(text)}
                         returnKeyType="done"
