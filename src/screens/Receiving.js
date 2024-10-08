@@ -154,8 +154,12 @@ const Receiving = () => {
         </head>
         <body>
           <table width="100%" cellpadding="0" cellspacing="0">
+          <tr>
+              <td width="100%" style="text-color:#00CED1;"><h6><b>PT SURYA TEKNOLOGI [PTST]</b></h6></td>
+              <td width="20%"></td>
+            </tr>
             <tr>
-              <td class="small-text" style="padding-top:2px;">Label Internal: ${selectedMaterial.internal_sn}</td>
+              <td class="small-text" style="padding-top:2px;">Internal S/N: ${selectedMaterial.internal_sn}</td>
               <td></td>
             </tr>
             <tr>
