@@ -508,7 +508,7 @@ const handleCloseModal = () => {
 
                     <TouchableOpacity 
                         style={[styles.iconItemModal, { lignItems: 'center'  }]}
-                        onPress={() => navigation.navigate('Receiving')}
+                        onPress={() => navigation.navigate('TransferToIQC')}
                     >
                         <View style={styles.iconCircle}>
                             <Image source={require('../assets/icon/preparation.png')} style={styles.sliderIcon} />
