@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { StyleSheet, SafeAreaView, View, Image, Text, TouchableOpacity, TextInput, Alert, ToastAndroid, StatusBar } from 'react-native';
+import React, { useState, useRef, useEffect } from 'react';
+import { StyleSheet, SafeAreaView, View, Image, Text, TouchableOpacity, Alert, ToastAndroid, StatusBar, TextInput } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { useNavigation } from '@react-navigation/native';
 import axios from 'axios';
@@ -11,8 +11,17 @@ const Login = () => {
         badge: ''
     });
 
+    const badgeInputRef = useRef(null);
+
+    useEffect(() => {
+        // Fokuskan input saat komponen dimuat
+        if (badgeInputRef.current) {
+            badgeInputRef.current.focus();
+        }
+    }, []);
+
     const showBadgeEmptyError = () => {
-        Alert.alert('Login Failed', 'Please input your badge.');
+        Alert.alert('Login Failed', 'Please scan your badge.');
     };
 
     const showBadgeIncorrectError = () => {
@@ -28,10 +37,9 @@ const Login = () => {
             showBadgeEmptyError();
             return;
         }
-    
+
         try {
             const response = await axios.post('http://win-psfc.cei.com.sg:3000/api/login', { badge: form.badge });
-            console.log('Response:', response.data);
             if (response.data.token) {
                 const { token, user_name, area_affected, admin, badge } = response.data;
                 ToastAndroid.showWithGravityAndOffset(
@@ -51,7 +59,6 @@ const Login = () => {
             showNetworkError();
         }
     };
-       
 
     return (
         <SafeAreaView style={{ flex: 1, backgroundColor: '#E8F4ED' }}>
@@ -80,6 +87,7 @@ const Login = () => {
                             <Text style={styles.inputLabel}>Badge</Text>
 
                             <TextInput
+                                ref={badgeInputRef}
                                 autoCapitalize="none"
                                 autoCorrect={false}
                                 keyboardType="numeric"
@@ -88,7 +96,8 @@ const Login = () => {
                                 placeholderTextColor="#6b7280"
                                 style={styles.inputControl}
                                 value={form.badge}
-                                autoFocus={true}
+                                showSoftInputOnFocus={false} // Menonaktifkan keyboard di iOS dan Android
+                                onFocus={() => badgeInputRef.current.focus()} // Fokus tetap di kolom tanpa memunculkan keyboard
                             />
                         </View>
 
@@ -97,7 +106,6 @@ const Login = () => {
                                 <Text style={styles.btnText}>Sign in</Text>
                             </TouchableOpacity>
                         </View>
-
                     </View>
 
                     <Text style={styles.footerText}>Powered by CEI_PTST</Text>
