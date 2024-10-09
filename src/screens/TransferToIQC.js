@@ -42,25 +42,31 @@ const TransferToIQC = () => {
   const fetchData = async () => {
     setIsLoading(true);
     try {
+      const cleanedQuery = searchQuery.trim(); // Remove any extra spaces
+      console.log(`Fetching from: http://win-psfc.cei.com.sg:3000/api/material/internal_sn/${cleanedQuery}`);
+  
       const response = await axios.get(
-        `http://win-psfc.cei.com.sg:3000/api/material/internal_sn/${searchQuery}`,
+        `http://win-psfc.cei.com.sg:3000/api/material/internal_sn/${cleanedQuery}`,
         {
           headers: {
-            'Authorization': 'Bearer token',
+            'Authorization': 'Bearer token',  // Replace with valid token
             'Content-Type': 'application/json',
           },
         }
       );
+      
       const data = response.data;
-      if (data.material && data.material.status === 0) {
-        setMaterial(data.material);
-        handleTransfer(data.material);
+      console.log('API response:', data);  // Log full response
+      
+      if (Array.isArray(data) && data.length > 0 && data[0].status === 0) {
+        setMaterial(data[0]);
+        handleTransfer(data[0]);
       } else {
         setMaterial(null);
         ToastAndroid.show('Material not found', ToastAndroid.SHORT);
       }
     } catch (error) {
-      console.error('Error fetching material:', error);
+      console.error('Error fetching material:', error.response?.data || error.message);
       ToastAndroid.show('Failed to fetch material. Please try again.', ToastAndroid.SHORT);
     } finally {
       setIsLoading(false);
