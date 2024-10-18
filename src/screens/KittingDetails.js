@@ -580,14 +580,15 @@ const fetchInternalSnMasterData = async (partNumber) => {
               />
 
 
-<Text style={styles.label}>Internal SN</Text>
-  <TextInput
-    style={styles.input}
-    placeholder="Enter Internal SN"
-    value={inputInternalSN}
-    onChangeText={setInputInternalSN}
-    autoFocus={true}
-  />
+        <Text style={styles.label}>Internal SN</Text>
+        <TextInput
+          style={styles.input}
+          placeholder="Enter Internal SN"
+          value={inputInternalSN}
+          onChangeText={(text) => setInputInternalSN(text.toUpperCase())} // Mengubah input menjadi huruf besar
+          autoFocus={true}
+        />
+
 
   {/* Display error message if the internal_sn doesn't exist */}
   {internalSnError ? (
@@ -619,28 +620,35 @@ const fetchInternalSnMasterData = async (partNumber) => {
       </View>
 
       <Text style={styles.label}>{remarks === 'Shortage' ? 'Qty Shortage' : 'Qty Issue'}</Text>
-      <View style={styles.qtyControl}>
-        <TouchableOpacity
-          style={styles.qtyButton}
-          onPress={() => setCurrentQtyIssue((prev) => Math.max(0, prev - 1))}
-        >
-          <Text style={styles.qtyButtonText}>-</Text>
-        </TouchableOpacity>
+<View style={styles.qtyControl}>
+  <TouchableOpacity
+    style={styles.qtyButton}
+    onPress={() => setCurrentQtyIssue((prev) => Math.max(0, prev - 1))}
+  >
+    <Text style={styles.qtyButtonText}>-</Text>
+  </TouchableOpacity>
 
         <TextInput
           style={styles.qtyInput}
           value={remarks === 'Shortage' ? qtyShortage.toString() : currentQtyIssue.toString()}
-          onChangeText={(text) => remarks === 'Shortage' ? setQtyShortage(parseInt(text)) : setCurrentQtyIssue(parseInt(text))}
+          onChangeText={(text) => {
+            const value = text === '' ? 0 : parseInt(text, 10); // Jika input kosong, setel nilai menjadi 0
+            if (remarks === 'Shortage') {
+              setQtyShortage(value);
+            } else {
+              setCurrentQtyIssue(value);
+            }
+          }}
           keyboardType="numeric"
           maxLength={6}
         />
 
-        <TouchableOpacity
-          style={styles.qtyButton}
-          onPress={() => remarks === 'Shortage' ? setQtyShortage((prev) => prev + 1) : setCurrentQtyIssue((prev) => prev + 1)}
-        >
-          <Text style={styles.qtyButtonText}>+</Text>
-        </TouchableOpacity>
+<TouchableOpacity
+    style={styles.qtyButton}
+    onPress={() => remarks === 'Shortage' ? setQtyShortage((prev) => prev + 1) : setCurrentQtyIssue((prev) => prev + 1)}
+  >
+    <Text style={styles.qtyButtonText}>+</Text>
+  </TouchableOpacity>
       </View>
 
       <TouchableOpacity
@@ -724,10 +732,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 8,
     marginBottom: 20,
+    height: 50, // Atur ketinggian picker
   },
   picker: {
-    height: 50,
+    height: 50, // Tentukan tinggi picker secara eksplisit
     width: '100%',
+    color: '#000', // Pastikan warna teks picker terlihat
   },
   qtyControl: {
     flexDirection: 'row',
@@ -755,6 +765,7 @@ const styles = StyleSheet.create({
     flex: 1,
     marginLeft: 10,
     marginRight: 10,
+    color: '#000', // Tambahkan warna teks di qtyInput
   },
   submitButton: {
     backgroundColor: '#00d163',
