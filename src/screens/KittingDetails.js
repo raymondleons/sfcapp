@@ -214,7 +214,12 @@ const KittingDetails = ({ route }) => {
     if (jobOrder && bomData[currentIndex]?.ITEM_SEGMENTS) {
       fetchTotalQtyIssued(bomData[currentIndex]?.ITEM_SEGMENTS);
     }
-  }, [jobOrder, bomData, currentIndex]);
+  
+    // Logika otomatis mengganti Part Number jika Qty Issued sama dengan Qty Req
+    if (bomData.length > 0 && totalQty === bomData[currentIndex]?.QUANTITY_OPEN) {
+      handleNextPart();
+    }
+  }, [jobOrder, bomData, currentIndex, totalQty]);
 
   const fetchInternalSnData = async (partNumber) => {
     try {
