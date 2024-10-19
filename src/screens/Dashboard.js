@@ -472,7 +472,7 @@ const handleCloseModal = () => {
 
             {/* ScrollView containing menu items */}
             <ScrollView contentContainerStyle={styles.iconGrid}>
-                <TouchableOpacity style={styles.iconItemModal}>
+                <TouchableOpacity style={styles.iconItemModal} onPress={() => navigation.navigate('Receiving')}>
                     <View style={styles.iconCircle}>
                         <Image source={require('../assets/icon/receiving.png')} style={styles.iconImage} />
                     </View>
@@ -488,12 +488,12 @@ const handleCloseModal = () => {
 
                 <TouchableOpacity 
                         style={[styles.iconItemModal, { alignItems: 'center'  }]}
-                        onPress={() => navigation.navigate('Receiving')}
+                        onPress={() => navigation.navigate('StockCard')}
                     >
                         <View style={styles.iconCircle}>
                             <Image source={require('../assets/icon/in-stock.png')} style={styles.sliderIcon} />
                         </View>
-                        <Text style={[styles.iconText, styles.greenText, { textAlign: 'center' }]}>Check Stock</Text>
+                        <Text style={[styles.iconText, styles.greenText, { textAlign: 'center' }]}>Stock Card</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity 
@@ -544,12 +544,12 @@ const handleCloseModal = () => {
 
                     <TouchableOpacity 
                         style={[styles.iconItemModal, { lignItems: 'center'  }]}
-                        onPress={() => navigation.navigate('StockReplenishment')}
+                        onPress={() => navigation.navigate('MasterData')}
                     >
                         <View style={styles.iconCircle}>
-                            <Image source={require('../assets/icon/work-plan.png')} style={styles.sliderIcon} />
+                            <Image source={require('../assets/icon/master-data.png')} style={styles.sliderIcon} />
                         </View>
-                        <Text style={[styles.iconText, styles.greenText, { textAlign: 'center' }]}>Preparation</Text>
+                        <Text style={[styles.iconText, styles.greenText, { textAlign: 'center' }]}>Master Data</Text>
                     </TouchableOpacity>
 
                 {/* Add more menu items as necessary */}
