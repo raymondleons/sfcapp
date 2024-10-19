@@ -73,7 +73,8 @@ const KittingDetails = ({ route }) => {
   const [internalSnError, setInternalSnError] = useState(''); // State untuk menyimpan pesan kesalahan
   const [totalQty, setQtyIssued] = useState('');
   const [refreshing, setRefreshing] = useState(false); // State for refresh control
-
+  const [isDataLoaded, setIsDataLoaded] = useState(false); // New state to track if data is already loaded
+  
 
   const navigation = useNavigation();
 
@@ -128,7 +129,36 @@ const KittingDetails = ({ route }) => {
     }
   };
   
-  
+  useFocusEffect(
+    React.useCallback(() => {
+      if (!isDataLoaded) {
+        // Set loading state to true before fetching data
+        setLoading(true);
+
+        // Fetch all required data once when the screen is focused, only if data hasn't been loaded yet
+        const loadData = async () => {
+          try {
+            await Promise.all([
+              fetchBOMData(),
+              fetchLocatorData(bomData[currentIndex]?.ITEM_SEGMENTS),
+              fetchSubLocatorData(bomData[currentIndex]?.ITEM_SEGMENTS),
+              fetchInternalSnMasterData(bomData[currentIndex]?.ITEM_SEGMENTS),
+              fetchTotalQtyIssued(bomData[currentIndex]?.ITEM_SEGMENTS),
+            ]);
+
+            // Mark data as loaded to prevent further fetching
+            setIsDataLoaded(true);
+          } catch (error) {
+            console.error('Error loading data:', error);
+          } finally {
+            setLoading(false);
+          }
+        };
+
+        loadData();
+      }
+    }, [isDataLoaded, bomData, currentIndex])
+  );
 
   // Function to get BOM data
   const fetchBOMData = async () => {
@@ -143,6 +173,30 @@ const KittingDetails = ({ route }) => {
       setLoading(false);
     }
   };
+
+  const handleQtyChange = (newQty) => {
+    const maxQtyIssue = (bomData[currentIndex]?.QUANTITY_OPEN || 0) - totalQty;
+    
+    if (newQty > maxQtyIssue) {
+      setCurrentQtyIssue(maxQtyIssue);  // Set to max allowed if exceeds
+    } else {
+      setCurrentQtyIssue(newQty);  // Set to user input
+    }
+  };
+  
+  const handleQtyIncrement = () => {
+    const maxQtyIssue = (bomData[currentIndex]?.QUANTITY_OPEN || 0) - totalQty;
+    if (currentQtyIssue < maxQtyIssue) {
+      setCurrentQtyIssue(currentQtyIssue + 1);
+    }
+  };
+  
+  const handleQtyDecrement = () => {
+    if (currentQtyIssue > 0) {
+      setCurrentQtyIssue(currentQtyIssue - 1);
+    }
+  };
+  
 
   const fetchLocatorData = async (partNumber) => {
     try {
@@ -211,15 +265,15 @@ const KittingDetails = ({ route }) => {
   };
 
   useEffect(() => {
-    if (jobOrder && bomData[currentIndex]?.ITEM_SEGMENTS) {
-      fetchTotalQtyIssued(bomData[currentIndex]?.ITEM_SEGMENTS);
-    }
-  
-    // Logika otomatis mengganti Part Number jika Qty Issued sama dengan Qty Req
-    if (bomData.length > 0 && totalQty === bomData[currentIndex]?.QUANTITY_OPEN) {
-      handleNextPart();
-    }
-  }, [jobOrder, bomData, currentIndex, totalQty]);
+  if (jobOrder && bomData[currentIndex]?.ITEM_SEGMENTS) {
+    fetchTotalQtyIssued(bomData[currentIndex]?.ITEM_SEGMENTS);
+  }
+
+  // Logika otomatis mengganti Part Number jika Qty Issued sama dengan Qty Req
+  if (bomData.length > 0 && totalQty === bomData[currentIndex]?.QUANTITY_OPEN) {
+    handleNextPart();
+  }
+}, [jobOrder, bomData, currentIndex, totalQty]);
 
   const fetchInternalSnData = async (partNumber) => {
     try {
@@ -283,12 +337,15 @@ const fetchInternalSnMasterData = async (partNumber) => {
   }, [inputInternalSN, currentIndex]);
 
   useEffect(() => {
-    if (remarks === 'Shortage' || (internalSnData && currentQtyIssue > 0 && currentQtyIssue <= internalSnData.r3_stock )) {
+    const maxQtyIssue = (bomData[currentIndex]?.QUANTITY_OPEN || 0) - totalQty;
+    
+    if (remarks === 'Shortage' || (internalSnData && currentQtyIssue > 0 && currentQtyIssue <= maxQtyIssue)) {
       setIsSubmitDisabled(false);
     } else {
       setIsSubmitDisabled(true);
     }
-  }, [currentQtyIssue, qtyShortage, remarks, internalSnData]);
+  }, [currentQtyIssue, qtyShortage, remarks, internalSnData, bomData, currentIndex, totalQty]);
+  
 
   const handleSubmit = async () => {
     if (!isSubmitDisabled) {
@@ -628,41 +685,39 @@ const fetchInternalSnMasterData = async (partNumber) => {
 <View style={styles.qtyControl}>
   <TouchableOpacity
     style={styles.qtyButton}
-    onPress={() => setCurrentQtyIssue((prev) => Math.max(0, prev - 1))}
+    onPress={handleQtyDecrement}  // Gunakan handleQtyDecrement
   >
     <Text style={styles.qtyButtonText}>-</Text>
   </TouchableOpacity>
 
-        <TextInput
-          style={styles.qtyInput}
-          value={remarks === 'Shortage' ? qtyShortage.toString() : currentQtyIssue.toString()}
-          onChangeText={(text) => {
-            const value = text === '' ? 0 : parseInt(text, 10); // Jika input kosong, setel nilai menjadi 0
-            if (remarks === 'Shortage') {
-              setQtyShortage(value);
-            } else {
-              setCurrentQtyIssue(value);
-            }
-          }}
-          keyboardType="numeric"
-          maxLength={6}
-        />
+  <TextInput
+    style={styles.qtyInput}
+    value={remarks === 'Shortage' ? qtyShortage.toString() : currentQtyIssue.toString()}
+    onChangeText={(text) => {
+      const value = text === '' ? 0 : parseInt(text, 10); // Jika input kosong, setel nilai menjadi 0
+      handleQtyChange(value);  // Panggil handleQtyChange untuk validasi
+    }}
+    keyboardType="numeric"
+    maxLength={6}
+  />
 
-<TouchableOpacity
+  <TouchableOpacity
     style={styles.qtyButton}
-    onPress={() => remarks === 'Shortage' ? setQtyShortage((prev) => prev + 1) : setCurrentQtyIssue((prev) => prev + 1)}
+    onPress={handleQtyIncrement}  // Gunakan handleQtyIncrement
   >
     <Text style={styles.qtyButtonText}>+</Text>
   </TouchableOpacity>
-      </View>
+</View>
+
 
       <TouchableOpacity
-        style={[styles.submitButton, isSubmitDisabled && styles.submitButtonDisabled]}
-        onPress={handleSubmit}
-        disabled={isSubmitDisabled}
-      >
-        <Text style={styles.submitButtonText}>Submit</Text>
-      </TouchableOpacity>
+  style={[styles.submitButton, isSubmitDisabled && styles.submitButtonDisabled]}
+  onPress={handleSubmit}
+  disabled={isSubmitDisabled}  // Tombol dinonaktifkan jika isSubmitDisabled = true
+>
+  <Text style={styles.submitButtonText}>Submit</Text>
+</TouchableOpacity>
+
     </>
   )}
 </View>
