@@ -407,68 +407,70 @@ const fetchInternalSnMasterData = async (partNumber) => {
       setCurrentIndex(currentIndex + 1);
       fetchInternalSnData(bomData[currentIndex + 1].ITEM_SEGMENTS);
     } else {
-      Alert.alert("Info", "All part numbers have been processed.");
-      navigation.goBack();
+      Alert.alert("Info", "All part numbers have been processed.", [
+        { text: "OK", onPress: () => navigation.navigate('Kitting') } // Arahkan ke Kitting List
+      ]);
     }
   };
+  
 
   const handlePrintLabel = async () => {
     if (!selectedMaterial) {
       Alert.alert('Error', 'No material selected for printing.');
       return;
     }
-
+  
     // Log and validate each field before generating a barcode
     const internalSNText = selectedMaterial.internal_sn;
     const partNumberText = bomData[currentIndex]?.ITEM_SEGMENTS;
     const poText = selectedMaterial.po;
     const rtText = selectedMaterial.receipt_traveller;
-
+  
     if (!internalSNText) {
       console.warn('Internal SN is empty. Skipping barcode generation for Internal SN.');
       return;
     }
-
+  
     if (!partNumberText) {
       console.warn('Part Number is empty. Skipping barcode generation for Part Number.');
       return;
     }
-
+  
     if (!poText) {
       console.warn('PO is empty. Skipping barcode generation for PO.');
       return;
     }
-
+  
     if (!rtText) {
       console.warn('Receipt Traveller is empty. Skipping barcode generation for Receipt Traveller.');
       return;
     }
-
+  
     // Generate barcodes only if the values are valid
     const barcodeInternalSNBase64 = await getBarcodeBase64(internalSNText);
     if (!barcodeInternalSNBase64) {
       Alert.alert('Error', 'Failed to generate barcode for Internal SN.');
       return;
     }
-
+  
     const barcodePartNumberBase64 = await getBarcodeBase64(partNumberText);
     if (!barcodePartNumberBase64) {
       Alert.alert('Error', 'Failed to generate barcode for Part Number.');
       return;
     }
-
+  
     const barcodePOBase64 = await getBarcodeBase64(poText);
     if (!barcodePOBase64) {
       Alert.alert('Error', 'Failed to generate barcode for PO.');
       return;
     }
-
+  
     const barcodeRTBase64 = await getBarcodeBase64(rtText);
     if (!barcodeRTBase64) {
       Alert.alert('Error', 'Failed to generate barcode for Receipt Traveller.');
       return;
     }
-
+  
     const currentDate = formatDate(new Date());
     const html = `
       <html>
@@ -555,16 +557,18 @@ const fetchInternalSnMasterData = async (partNumber) => {
         </body>
       </html>
     `;
-
+  
     try {
       await RNPrint.print({ html });
+  
+      // Setelah sukses print, kita panggil onRefresh untuk reload data di halaman Kitting Details
+      onRefresh();
     } catch (error) {
       console.error('Error printing:', error);
       Alert.alert('Error', 'Failed to print label.');
     }
   };
-
-
+  
   const formatDate = (date) => {
     const day = (`0${date.getDate()}`).slice(-2);
     const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
