@@ -7,13 +7,16 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 const StockReplenishment = () => {
   const [partNumber, setPartNumber] = useState('');
   const [internalSN, setInternalSN] = useState('');
+  const [jobOrder, setJobOrder] = useState(''); // Tambahkan state untuk Job Order
   const [qtyIssue, setQtyIssue] = useState(0);
   const [isFocusedPartNumber, setIsFocusedPartNumber] = useState(false);
   const [isFocusedInternalSN, setIsFocusedInternalSN] = useState(false);
+  const [isFocusedJobOrder, setIsFocusedJobOrder] = useState(false); // State untuk fokus pada Job Order
   const [isFocusedQtyIssue, setIsFocusedQtyIssue] = useState(false);
   const [materialData, setMaterialData] = useState(null);
   const [partNumberError, setPartNumberError] = useState('');
   const [internalSNError, setInternalSNError] = useState('');
+  const [jobOrderError, setJobOrderError] = useState(''); // State untuk error Job Order
   const [qtyIssueError, setQtyIssueError] = useState('');
   const [userBadge, setUserBadge] = useState('');
   const [partDesc, setPartDesc] = useState('');
@@ -21,42 +24,39 @@ const StockReplenishment = () => {
   const partNumberInputRef = useRef(null);
   const navigation = useNavigation();
 
-  // Fetch material data when Part Number changes
-const fetchMaterialData = async (partNumber) => {
-  try {
-    const response = await axios.get(`http://win-psfc.cei.com.sg:3000/api/material/master/${partNumber}`);
+  const fetchMaterialData = async (partNumber) => {
+    try {
+      const response = await axios.get(`http://win-psfc.cei.com.sg:3000/api/material/master/${partNumber}`);
 
-    if (response.data && response.data.length > 0) {
-      const matchedMaterial = response.data.find(item => item.part_number === partNumber);
-      if (matchedMaterial) {
-        setMaterialData(response.data);
-        setPartDesc(matchedMaterial.part_desc); // Set partDesc dari data API
-        setPartNumberError('');
+      if (response.data && response.data.length > 0) {
+        const matchedMaterial = response.data.find(item => item.part_number === partNumber);
+        if (matchedMaterial) {
+          setMaterialData(response.data);
+          setPartDesc(matchedMaterial.part_desc); // Set partDesc dari data API
+          setPartNumberError('');
 
-        // Lanjutkan pengecekan internalSN jika ada dan partNumber cocok
-        if (internalSN) {
-          checkInternalSN(response.data, internalSN);
+          if (internalSN) {
+            checkInternalSN(response.data, internalSN);
+          }
+        } else {
+          setMaterialData(null);
+          setPartDesc(''); // Reset partDesc jika tidak ada data yang cocok
+          setPartNumberError('No material data found for the provided Part Number.');
         }
       } else {
         setMaterialData(null);
-        setPartDesc(''); // Reset partDesc jika tidak ada data yang cocok
+        setPartDesc(''); // Reset partDesc jika tidak ada data
         setPartNumberError('No material data found for the provided Part Number.');
       }
-    } else {
+    } catch (error) {
+      console.error('Error fetching material data:', error.response ? error.response.data : error.message);
       setMaterialData(null);
-      setPartDesc(''); // Reset partDesc jika tidak ada data
-      setPartNumberError('No material data found for the provided Part Number.');
+      setPartDesc(''); // Reset partDesc jika ada error
+      setPartNumberError('Failed to fetch material data.');
     }
-  } catch (error) {
-    console.error('Error fetching material data:', error.response ? error.response.data : error.message);
-    setMaterialData(null);
-    setPartDesc(''); // Reset partDesc jika ada error
-    setPartNumberError('Failed to fetch material data.');
-  }
-};
+  };
 
-
-  // Pengecekan internalSN
+  
   const checkInternalSN = (materials, internalSN) => {
     const matchedInternalSN = materials.find(material => material.internal_sn === internalSN);
 
@@ -67,7 +67,7 @@ const fetchMaterialData = async (partNumber) => {
     }
   };
 
-  // Handle input perubahan internalSN
+  // Handle perubahan input internalSN
   const handleInternalSNChange = (text) => {
     const processedText = text.toUpperCase().trim();
     setInternalSN(processedText);
@@ -78,13 +78,18 @@ const fetchMaterialData = async (partNumber) => {
     }
   };
 
-  // Handle incrementing qtyIssue
+  // Handle perubahan input jobOrder
+  const handleJobOrderChange = (text) => {
+    const processedText = text.toUpperCase();
+    setJobOrder(processedText);
+    setJobOrderError('');
+  };  
+
   const handleQtyIncrement = () => {
     setQtyIssue((prevQty) => prevQty + 1);
     setQtyIssueError('');
   };
 
-  // Handle decrementing qtyIssue
   const handleQtyDecrement = () => {
     if (qtyIssue > 0) {
       setQtyIssue((prevQty) => prevQty - 1);
@@ -92,7 +97,6 @@ const fetchMaterialData = async (partNumber) => {
     }
   };
 
-  // Handle manual input of qtyIssue
   const handleQtyChange = (value) => {
     const numericValue = parseInt(value, 10);
     if (!isNaN(numericValue)) {
@@ -103,7 +107,6 @@ const fetchMaterialData = async (partNumber) => {
     }
   };
 
-  // Mengambil badge pengguna yang login
   useEffect(() => {
     const getUserBadge = async () => {
       try {
@@ -126,6 +129,35 @@ const fetchMaterialData = async (partNumber) => {
     }
   }, [partNumber]);
 
+  const submitMaterialStockCard = async (requestData) => {
+    try {
+      const response = await axios.post(
+        'http://win-psfc.cei.com.sg:3000/api/material/stock-card',
+        requestData,
+        {
+          headers: {
+            'Content-Type': 'application/json',
+          },
+        }
+      );
+  
+      if (response.status === 201 && response.data.message === 'Material stock card successfully added') {
+        Alert.alert('Success', 'Material stock card successfully submitted.');
+      } else {
+        Alert.alert('Error', 'Failed to submit material stock card. Please try again.');
+      }
+    } catch (error) {
+      if (error.response) {
+        console.error('Error response:', error.response.data);
+        Alert.alert('Error', error.response.data.message || 'An error occurred while submitting material stock card.');
+      } else {
+        console.error('Error message:', error.message);
+        Alert.alert('Error', 'An error occurred while submitting material stock card.');
+      }
+    }
+  };
+  
+
   const handleSubmit = async () => {
     let isValid = true;
   
@@ -133,6 +165,7 @@ const fetchMaterialData = async (partNumber) => {
     setPartNumberError('');
     setInternalSNError('');
     setQtyIssueError('');
+    setJobOrderError('');
   
     // Validasi Part Number
     if (!partNumber) {
@@ -146,6 +179,12 @@ const fetchMaterialData = async (partNumber) => {
       isValid = false;
     }
   
+    // Validasi Job Order
+    if (!jobOrder) {
+      setJobOrderError('Job Order is required.');
+      isValid = false;
+    }
+  
     // Validasi Qty Issue
     if (qtyIssue === 0) {
       setQtyIssueError('Quantity Issue cannot be zero.');
@@ -155,59 +194,99 @@ const fetchMaterialData = async (partNumber) => {
     // Jika tidak valid, hentikan proses submit
     if (!isValid) return;
   
-    // Mendapatkan tanggal dan waktu saat ini dan memformatnya
-    const currentDate = new Date();
-    const year = currentDate.getFullYear();
-    const month = String(currentDate.getMonth() + 1).padStart(2, '0');
-    const day = String(currentDate.getDate()).padStart(2, '0');
-    const hours = String(currentDate.getHours()).padStart(2, '0');
-    const minutes = String(currentDate.getMinutes()).padStart(2, '0');
-    const seconds = String(currentDate.getSeconds()).padStart(2, '0');
-  
-    const dateIssue = `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`;
-  
-    const requestData = {
-      part_number: partNumber.trim(),
-      internal_sn: internalSN.trim(),
-      part_desc: partDesc,
-      qty_issue: qtyIssue,
-      issue_by: userBadge,
-      date_issue: dateIssue,
-    };
-  
-    console.log('Sending request data:', requestData);
-  
     try {
-      const response = await axios.post(
-        'http://win-psfc.cei.com.sg:3000/api/material/stock-replenishment',
-        requestData,
-        {
-          headers: {
-            'Content-Type': 'application/json',
-          },
-        }
+      // Fetch part_id dan qty_balance dari material_master
+      const materialResponse = await axios.get(
+        `http://win-psfc.cei.com.sg:3000/api/material/master/${partNumber}`
       );
   
-      if (response.status === 201 && response.data.message === 'Stock replenishment data successfully added') {
-        setPartNumber('');
-        setInternalSN('');
-        setQtyIssue(0);
-        setMaterialData(null);
-        Alert.alert('Success', 'Stock replenishment successfully submitted.');
+      if (materialResponse.data && materialResponse.data.length > 0) {
+        const matchedMaterial = materialResponse.data.find(item => item.part_number === partNumber);
+        
+        if (matchedMaterial) {
+          const part_id = matchedMaterial.part_id;
+          let qty_balance = 0;
+  
+          // Cek supply_sub_inventory untuk menentukan kolom yang digunakan untuk qty_balance
+          if (matchedMaterial.supply_sub_inventory === 'R3-Stock') {
+            qty_balance = matchedMaterial.r3_stock;
+          } else if (matchedMaterial.supply_sub_inventory === 'Stock') {
+            qty_balance = matchedMaterial.stock;
+          }
+  
+          // Mendapatkan tanggal dan waktu saat ini dan memformatnya
+          const currentDate = new Date();
+          const year = currentDate.getFullYear();
+          const month = String(currentDate.getMonth() + 1).padStart(2, '0');
+          const day = String(currentDate.getDate()).padStart(2, '0');
+          const hours = String(currentDate.getHours()).padStart(2, '0');
+          const minutes = String(currentDate.getMinutes()).padStart(2, '0');
+          const seconds = String(currentDate.getSeconds()).padStart(2, '0');
+    
+          const dateIssue = `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`;
+          
+          const stockReplenishmentData = {
+            part_number: partNumber.trim(),
+            internal_sn: internalSN.trim(),
+            job_order: jobOrder.trim(),
+            part_desc: partDesc,
+            qty_issue: qtyIssue,
+            issue_by: userBadge,
+            date_issue: dateIssue,
+          };
+  
+          // Kirim data ke API stock replenishment
+          const response = await axios.post(
+            'http://win-psfc.cei.com.sg:3000/api/material/stock-replenishment',
+            stockReplenishmentData,
+            {
+              headers: {
+                'Content-Type': 'application/json',
+              },
+            }
+          );
+  
+          if (response.status === 201 && response.data.message === 'Stock replenishment data successfully added') {
+            // Jika berhasil, lanjutkan dengan pembaruan material stock card
+            const stockCardData = {
+              part_id,
+              qty_issue: qtyIssue,
+              internal_sn: internalSN.trim(),
+              job_order: jobOrder.trim(),
+              badge: userBadge,
+              qty_balance,
+            };
+  
+            // Kirim data ke API material_stock_card
+            await submitMaterialStockCard(stockCardData);
+  
+            // Reset input fields setelah berhasil submit
+            setPartNumber('');
+            setInternalSN('');
+            setQtyIssue(0);
+            setJobOrder('');
+            setMaterialData(null);
+  
+            Alert.alert('Success', 'Stock replenishment successfully submitted.');
+          } else {
+            Alert.alert('Error', 'Failed to submit stock replenishment. Please try again.');
+          }
+        } else {
+          setPartNumberError('No matching part found in material master.');
+        }
       } else {
-        Alert.alert('Error', 'Failed to submit stock replenishment. Please try again.');
+        setPartNumberError('No material data found for the provided Part Number.');
       }
     } catch (error) {
       if (error.response) {
         console.error('Error response:', error.response.data);
-        Alert.alert('Error', error.response.data.message || 'An error occurred while submitting stock replenishment.');
+        setPartNumberError(error.response.data.message || 'Failed to fetch material data.');
       } else {
         console.error('Error message:', error.message);
-        Alert.alert('Error', 'An error occurred while submitting stock replenishment.');
+        setPartNumberError('An error occurred while fetching material data.');
       }
     }
   };
-  
 
   return (
     <>
@@ -245,6 +324,17 @@ const fetchMaterialData = async (partNumber) => {
           onBlur={() => setIsFocusedInternalSN(false)}
         />
         {internalSNError ? <Text style={styles.errorText}>{internalSNError}</Text> : null}
+
+        <Text style={styles.label}>Job Order</Text>
+        <TextInput
+          style={[styles.input, isFocusedJobOrder ? styles.inputActive : styles.inputInactive]}
+          placeholder="Enter Job Order"
+          value={jobOrder}
+          onChangeText={handleJobOrderChange}
+          onFocus={() => setIsFocusedJobOrder(true)}
+          onBlur={() => setIsFocusedJobOrder(false)}
+        />
+        {jobOrderError ? <Text style={styles.errorText}>{jobOrderError}</Text> : null}
 
         <Text style={styles.label}>Qty Issue</Text>
         <View style={styles.qtyControl}>
