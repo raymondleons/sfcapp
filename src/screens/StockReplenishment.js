@@ -334,6 +334,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     marginVertical: 10,
+    marginTop: -10,
   },
   qtyButton: {
     backgroundColor: '#00d163',
@@ -356,6 +357,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     padding: 12,
     marginHorizontal: 10,
+    marginTop: 10,
   },
   submitButton: {
     backgroundColor: '#00d163',
