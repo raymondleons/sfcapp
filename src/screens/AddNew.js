@@ -16,6 +16,7 @@ const AddNew = () => {
     const [imageUri, setImageUri] = useState(null);
     const [imageName, setImageName] = useState(null);
     const [badge, setBadge] = useState('');
+    const [packingList, setPackingList] = useState('');
 
     // Refs for input fields
     const partNumberRef = useRef(null); // Ref for Part Number
@@ -23,6 +24,7 @@ const AddNew = () => {
     const receiptTravellerRef = useRef(null);
     const poRef = useRef(null);
     const remarksRef = useRef(null);
+    const packingListRef = useRef(null);
 
     const [lastInputTimePartNumber, setLastInputTimePartNumber] = useState(null);
     const [lastInputTimeQty, setLastInputTimeQty] = useState(null);
@@ -65,7 +67,7 @@ const handleAddNew = async () => {
     if (isSubmitting) return; // Mencegah submit ganda
     setIsSubmitting(true); // Menandai sedang submit
     
-    if (!partNumber || !qtyReceived || !receiptTraveller || !po) {
+    if (!partNumber || !qtyReceived || !receiptTraveller || !po || !packingList) {
         Alert.alert('Missing Information', 'Please fill in all fields.');
         setIsSubmitting(false);
         return;
@@ -78,6 +80,7 @@ const handleAddNew = async () => {
         formData.append('receipt_traveller', receiptTraveller);
         formData.append('po', po);
         formData.append('remarks_received', remarks);
+        formData.append('packing_list', packingList);
         formData.append('badge', badge);
         if (imageUri) {
             formData.append('gambar', {
@@ -114,6 +117,7 @@ const handleAddNew = async () => {
         setRemarks('');
         setImageUri(null);
         setImageName(null);
+        setPackingList('');
         qtyReceivedRef.current.focus();
     } catch (error) {
         console.error('Error adding new material:', error);
@@ -155,6 +159,12 @@ const handleAddNew = async () => {
         const upperCaseText = text.toUpperCase(); // Mengubah teks menjadi huruf besar
         setPartNumber(upperCaseText);
     
+        // Jika panjang teks mencapai 12 karakter, fokus otomatis pindah ke kolom Qty Received
+        if (upperCaseText.length === 12) {
+            console.log('Detected 12 characters in Part Number, moving focus to Qty Received');
+            qtyReceivedRef.current.focus(); // Pindah fokus ke kolom Qty Received
+        }
+    
         const currentTime = new Date().getTime();
         const currentInputLength = upperCaseText.length;
     
@@ -165,7 +175,7 @@ const handleAddNew = async () => {
         }
     
         setLastInputTimePartNumber(currentTime); // Simpan waktu input terakhir
-    };
+    };    
 
     const handleQtyReceivedChange = (text) => {
         const currentTime = new Date().getTime();
@@ -185,32 +195,46 @@ const handleAddNew = async () => {
     const handleReceiptTravellerChange = (text) => {
         const currentTime = new Date().getTime();
         const currentInputLength = text.length;
-
+    
         setReceiptTraveller(text);
-
+    
+        // Jika panjang teks mencapai 7 karakter, fokus otomatis pindah ke kolom PO
+        if (currentInputLength === 7) {
+            console.log('Detected 7 characters in Receipt Traveller, moving focus to PO');
+            poRef.current.focus(); // Pindah fokus ke kolom PO
+        }
+    
         // Cek apakah input berasal dari scanner
         if (currentInputLength > 3 && lastInputTimeRT && (currentTime - lastInputTimeRT < SCAN_THRESHOLD)) {
             console.log('Detected scanner input for Receipt Traveller, moving focus to PO');
             poRef.current.focus(); // Fokus ke kolom PO
         }
-
+    
         setLastInputTimeRT(currentTime); // Simpan waktu input terakhir
     };
+    
 
     const handlePOChange = (text) => {
         const currentTime = new Date().getTime();
         const currentInputLength = text.length;
-
+    
         setPO(text);
-
+    
+        // Jika panjang teks mencapai 10 karakter, fokus otomatis pindah ke kolom Sub Location
+        if (currentInputLength === 10) {
+            console.log('Detected 10 characters in PO, moving focus to Sub Location');
+            remarksRef.current.focus(); // Pindah fokus ke kolom Sub Location
+        }
+    
         // Cek apakah input berasal dari scanner
         if (currentInputLength > 5 && lastInputTimePO && (currentTime - lastInputTimePO < SCAN_THRESHOLD)) {
             console.log('Detected scanner input for PO, moving focus to Remarks');
-            remarksRef.current.focus(); // Fokus ke kolom Remarks
+            remarksRef.current.focus(); // Fokus ke kolom Sub Location
         }
-
+    
         setLastInputTimePO(currentTime); // Simpan waktu input terakhir
     };
+    
 
     return (
         <View style={styles.container}>
@@ -269,6 +293,16 @@ const handleAddNew = async () => {
                         placeholder="Sub Location"
                         value={remarks}
                         onChangeText={text => setRemarks(text)}
+                        returnKeyType="done"
+                        onSubmitEditing={handleAddNew}
+                    />
+
+<TextInput
+                        ref={packingListRef}
+                        style={styles.input}
+                        placeholder="Packing List"
+                        value={packingList}
+                        onChangeText={text => setPackingList(text)}
                         returnKeyType="done"
                         onSubmitEditing={handleAddNew}
                     />
