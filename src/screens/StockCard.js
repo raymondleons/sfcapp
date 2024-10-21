@@ -30,6 +30,12 @@ const StockCard = () => {
     }
   }, []);
 
+  // Reset searchQuery and stockCards when changing the search type
+  useEffect(() => {
+    setSearchQuery('');
+    setStockCards([]);
+  }, [searchType]);
+
   useEffect(() => {
     const delayDebounceFn = setTimeout(() => {
       if (searchQuery) {
@@ -102,7 +108,7 @@ const StockCard = () => {
           style={styles.input}
           placeholder={`Enter ${searchType === 'internal_sn' ? 'Internal SN' : 'Part Number'}`}
           value={searchQuery}
-          onChangeText={setSearchQuery}
+          onChangeText={(text) => setSearchQuery(text.toUpperCase())}
           placeholderTextColor="#666"
           autoFocus={true}
         />
