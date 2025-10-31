@@ -1,102 +1,110 @@
-import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, StatusBar, Image, FlatList, Alert, TextInput } from 'react-native';
-import axios from 'axios';
+import React, { useState, useEffect, useRef } from 'react';
+import { 
+  View, 
+  Text, 
+  StyleSheet, 
+  TouchableOpacity, 
+  StatusBar, 
+  Image, 
+  FlatList, 
+  Alert, 
+  TextInput 
+} from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import axios from 'axios';
 
 const KittingList = () => {
-  const [jobOrders, setJobOrders] = useState([]); // Store the job orders
-  const [selectedJobOrder, setSelectedJobOrder] = useState('Select a Job Order'); // Track selected job order
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false); // Control dropdown visibility
-  const [qtyIssue, setQtyIssue] = useState(null); // Store the qty_issue for the selected job order
-  const [issueToArea, setIssueToArea] = useState(null); // Store the issue to area for the selected job order
-  const [subInventories, setSubInventories] = useState([]); // Store sub inventories
-  const [selectedSubInventory, setSelectedSubInventory] = useState(''); // Track selected sub inventory
-  const [isSubInventoryDropdownOpen, setIsSubInventoryDropdownOpen] = useState(false); // Control sub-inventory dropdown visibility
+  const [jobOrders, setJobOrders] = useState([]);           
+  const [selectedJobOrder, setSelectedJobOrder] = useState(null); 
+  const [subInventories, setSubInventories] = useState([]);   
+  const [selectedSubInventory, setSelectedSubInventory] = useState(''); 
+  const [searchText, setSearchText] = useState('');
+  const [isDropdownOpen, setIsDropdownOpen] = useState(false); // Tambahkan state ini
+  const inputRef = useRef(null); 
   const navigation = useNavigation();
 
   useEffect(() => {
-    fetchJobOrders(); // Fetch job orders on component mount
+    inputRef.current?.focus(); 
   }, []);
 
-  // Fetch job orders from the API
-  const fetchJobOrders = async () => {
+  const fetchJobOrders = async (search = '') => {
     try {
-      const response = await axios.get('http://win-psfc.cei.com.sg:3000/api/material/kitting/');
-      const jobOrdersData = response.data.map(item => item.job_order);
-      setJobOrders(jobOrdersData); // Save the job orders
+      const url = `http://win-psfc.cei.com.sg:3000/api/job-order?search=${search}`;
+      const response = await axios.get(url);
+      const filteredJobOrders = response.data.filter(item => {
+        return item.supply_sub_inventory &&
+               !item.supply_sub_inventory.toUpperCase().includes("SMT");
+      });
+      const uniqueJobOrders = Array.from(
+        new Map(filteredJobOrders.map(item => [item.job_order, item])).values()
+      );
+      setJobOrders(uniqueJobOrders);
     } catch (error) {
       console.error('Error fetching job orders:', error);
-      Alert.alert('Error', 'Failed to fetch job orders. Please try again.');
+      Alert.alert('Network Error', 'Unable to fetch job orders.');
+      setJobOrders([]);
     }
   };
 
-  // Fetch the qty_issue from the kitting API and the issue to area from the BOM API
+  const handleJobOrderChange = (text) => {
+    const upperCaseText = text.toUpperCase(); // Ubah teks menjadi huruf besar
+    setSearchText(upperCaseText);
+    setSelectedJobOrder(null);
+    setSubInventories([]);  
+    setSelectedSubInventory('');
+    if (upperCaseText.trim().length > 0) {
+      fetchJobOrders(upperCaseText);
+    } else {
+      setJobOrders([]);
+    }
+  };
+
+  const handleJobOrderSelect = (jobOrderObj) => {
+    setSelectedJobOrder(jobOrderObj);
+    setSearchText(jobOrderObj.job_order);
+    setJobOrders([]);
+    fetchJobOrderDetails(jobOrderObj.job_order);
+  };
+
   const fetchJobOrderDetails = async (jobOrder) => {
     try {
-      // Fetch qty_issue from the kitting API
-      const kittingResponse = await axios.get(`http://win-psfc.cei.com.sg:3000/api/material/kitting/?job_order=${jobOrder}`);
-      
-      if (kittingResponse.data.length > 0) {
-        const jobOrderDetails = kittingResponse.data.find(item => item.job_order === jobOrder);
-        setQtyIssue(jobOrderDetails ? jobOrderDetails.qty_issue : 'N/A'); // Set qty_issue
-      }
-
-      // Fetch issue to area from the BOM API
-      const bomResponse = await axios.get(`http://win-psfc.cei.com.sg:3000/api/bom/${jobOrder}`);
-      
-      if (bomResponse.data.length > 0) {
-        const uniqueSubInventories = [...new Set(bomResponse.data.map(item => item.SUPPLY_SUBINVENTORY || 'N/A'))];
-        setSubInventories(uniqueSubInventories); // Set unique sub inventories from BOM
-        setIssueToArea(uniqueSubInventories[0] || 'N/A'); // Set issue to area (first one as default)
-      } else {
-        setSubInventories([]); // Reset sub inventories if no data found
-        setIssueToArea('N/A'); // Reset issue to area if no data found
-      }
+      const url = `http://win-psfc.cei.com.sg:3000/api/job-order?search=${jobOrder}`;
+      const response = await axios.get(url);
+      const matchingItems = response.data.filter(item => 
+        item.job_order === jobOrder && item.supply_sub_inventory
+      );
+      let inventories = [];
+      matchingItems.forEach(item => {
+        if (typeof item.supply_sub_inventory === 'string') {
+          inventories = inventories.concat(item.supply_sub_inventory.split(',').map(val => val.trim()));
+        } else if (Array.isArray(item.supply_sub_inventory)) {
+          inventories = inventories.concat(item.supply_sub_inventory);
+        }
+      });
+      inventories = inventories.filter((value, index, self) => self.indexOf(value) === index);
+      setSubInventories(inventories);
     } catch (error) {
       console.error('Error fetching job order details:', error);
-      setQtyIssue(null);
-      setIssueToArea(null);
-      setSubInventories([]);
+      Alert.alert('Network Error', 'Unable to fetch job order details.');
     }
   };
 
-  // Handle selecting a job order
-  const handleSelectJobOrder = (jobOrder) => {
-    setSelectedJobOrder(jobOrder);
-    setIsDropdownOpen(false); // Close the dropdown
-    setSelectedSubInventory(''); // Reset sub inventory selection
-    fetchJobOrderDetails(jobOrder); // Fetch job order details including qty_issue and issue to area
+  const handleIssueSelect = (item) => {
+    setSelectedSubInventory(item);
+    setIsDropdownOpen(false);
   };
 
-  // Handle selecting a sub inventory
-  const handleSelectSubInventory = (subInventory) => {
-    setSelectedSubInventory(subInventory);
-    setIsSubInventoryDropdownOpen(false); // Close the dropdown
-  };
-
-  // Handle Kitting Now button press and navigate to KittingDetails.js
   const handleKittingNow = () => {
-    if (!selectedJobOrder || selectedJobOrder === 'Select a Job Order' || !selectedSubInventory || selectedSubInventory === 'Select Issue to Area') {
-      Alert.alert('Error', 'Please select both a job order and issue to area.');
-      return;
-    }
-  
-    // Navigate to the KittingDetails screen and pass the selected job order and sub inventory as parameters
-    navigation.navigate('KittingDetails', { 
-      jobOrder: selectedJobOrder, 
-      issueToArea: selectedSubInventory // Pastikan ini sudah benar
+    navigation.navigate('KittingDetails', {
+      jobOrder: selectedJobOrder.job_order,
+      issueToArea: selectedSubInventory
     });
   };
-  
-
 
   return (
     <>
       <StatusBar backgroundColor="#00d163" barStyle="light-content" />
-      
-      {/* Navbar */}
       <View style={styles.navbar}>
-        {/* Back button */}
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
           <Image source={require('../assets/icon/back.png')} style={styles.backIcon} />
         </TouchableOpacity>
@@ -104,81 +112,66 @@ const KittingList = () => {
       </View>
 
       <View style={styles.container}>
-        <Text style={styles.label}>Select Job Order</Text>
-        {/* Dropdown for Job Order selection */}
-        <TouchableOpacity
-          style={styles.dropdown}
-          onPress={() => setIsDropdownOpen(!isDropdownOpen)}
-        >
-          <Text style={styles.dropdownText}>{selectedJobOrder}</Text>
-          <Image source={require('../assets/icon/dropdown.png')} style={styles.dropdownIcon} />
-        </TouchableOpacity>
+        <Text style={styles.label}>Input Job Order</Text>
+        <TextInput
+          ref={inputRef}
+          style={styles.inputControl}
+          value={searchText}
+          onChangeText={handleJobOrderChange}
+          placeholder="Enter Job Order"
+          autoCapitalize="characters" // Memastikan keyboard menampilkan huruf besar
+        />
 
-        {/* Show dropdown options when dropdown is open */}
-        {isDropdownOpen && (
-          <View style={styles.dropdownOptions}>
-            <FlatList
-              data={jobOrders}
-              renderItem={({ item }) => (
-                <TouchableOpacity
-                  style={styles.dropdownOption}
-                  onPress={() => handleSelectJobOrder(item)}
-                >
-                  <Text style={styles.dropdownOptionText}>{item}</Text>
-                </TouchableOpacity>
-              )}
-              keyExtractor={(item, index) => index.toString()}
-            />
-          </View>
+        {jobOrders.length > 0 && (
+          <FlatList
+            data={jobOrders}
+            renderItem={({ item }) => (
+              <TouchableOpacity
+                style={styles.dropdownOption}
+                onPress={() => handleJobOrderSelect(item)}
+              >
+                <Text style={styles.dropdownOptionText}>{item.job_order}</Text>
+              </TouchableOpacity>
+            )}
+            keyExtractor={(item, index) => index.toString()}
+            style={styles.dropdownList}
+          />
         )}
 
-        {/* Display the qty_issue in an inactive text input if a job order is selected */}
-        {qtyIssue !== null && (
+        {selectedJobOrder && (
           <>
-          {/* Dropdown for Sub Inventory selection */}
-          <Text style={styles.label}>Select Issue to</Text>
+            <Text style={styles.label}>Select Issue to</Text>
             <TouchableOpacity
               style={styles.dropdown}
-              onPress={() => setIsSubInventoryDropdownOpen(!isSubInventoryDropdownOpen)}
+              onPress={() => setIsDropdownOpen(!isDropdownOpen)}
             >
-              <Text style={styles.dropdownText}>{selectedSubInventory || 'Select Issue to'}</Text>
+              <Text style={styles.dropdownText}>
+                {selectedSubInventory || 'Choose Issue to Area'}
+              </Text>
               <Image source={require('../assets/icon/dropdown.png')} style={styles.dropdownIcon} />
             </TouchableOpacity>
 
-            {isSubInventoryDropdownOpen && (
-              <View style={styles.dropdownOptions}>
-                <FlatList
-                  data={subInventories}
-                  renderItem={({ item }) => (
-                    <TouchableOpacity
-                      style={styles.dropdownOption}
-                      onPress={() => handleSelectSubInventory(item)}
-                    >
-                      <Text style={styles.dropdownOptionText}>{item}</Text>
-                    </TouchableOpacity>
-                  )}
-                  keyExtractor={(item, index) => index.toString()}
-                />
-              </View>
-            )}
-            <View style={styles.qtyContainer}>
-              <Text style={styles.qtyLabel}>Qty Net:</Text>
-              <TextInput
-                style={styles.inactiveInput}
-                value={qtyIssue.toString()}
-                editable={false} // Make the input inactive
+            {isDropdownOpen && (
+              <FlatList
+                data={subInventories}
+                renderItem={({ item }) => (
+                  <TouchableOpacity
+                    style={styles.dropdownOption}
+                    onPress={() => handleIssueSelect(item)}
+                  >
+                    <Text style={styles.dropdownOptionText}>{item}</Text>
+                  </TouchableOpacity>
+                )}
+                keyExtractor={(item, index) => index.toString()}
+                style={styles.dropdownList}
               />
-            </View>
-            
+            )}
           </>
         )}
 
-        {/* Add Kitting Now Button */}
-        {qtyIssue !== null && selectedSubInventory !== '' && (
-          <TouchableOpacity style={styles.kittingButton} onPress={handleKittingNow}>
-            <Text style={styles.kittingButtonText}>Kitting Now</Text>
-          </TouchableOpacity>
-        )}
+        <TouchableOpacity style={styles.kittingButton} onPress={handleKittingNow}>
+          <Text style={styles.kittingButtonText}>Kitting Now</Text>
+        </TouchableOpacity>
       </View>
     </>
   );
@@ -213,29 +206,20 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     marginBottom: 10,
     color: '#333',
-    paddingTop: 10,
   },
-  dropdown: {
+  inputControl: {
+    height: 50,
     backgroundColor: '#fff',
-    padding: 16,
-    borderRadius: 8,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    fontSize: 15,
+    fontWeight: '500',
+    color: '#222',
+    borderWidth: 1,
+    borderColor: '#C9D3DB',
+    marginBottom: 20,
   },
-  dropdownText: {
-    fontSize: 16,
-    color: '#333',
-  },
-  dropdownIcon: {
-    width: 20,
-    height: 20,
-  },
-  dropdownOptions: {
+  dropdownList: {
     backgroundColor: '#fff',
     marginTop: 5,
     borderRadius: 8,
@@ -244,6 +228,7 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.1,
     shadowRadius: 4,
     elevation: 2,
+    maxHeight: 200,
   },
   dropdownOption: {
     padding: 15,
@@ -254,21 +239,26 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#333',
   },
-  qtyContainer: {
-    marginTop: 20,
+  dropdown: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: '#fff',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#C9D3DB',
+    marginBottom: 10,
   },
-  qtyLabel: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    marginBottom: 5,
-    color: '#333',
+  dropdownText: {
+    fontSize: 15,
+    fontWeight: '500',
+    color: '#222',
   },
-  inactiveInput: {
-    backgroundColor: '#e0e0e0',
-    padding: 16,
-    borderRadius: 8,
-    color: '#333',
-    fontSize: 16,
+  dropdownIcon: {
+    width: 20,
+    height: 20,
   },
   kittingButton: {
     backgroundColor: '#00d163',

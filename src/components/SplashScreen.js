@@ -2,12 +2,6 @@ import React, { useEffect } from 'react';
 import { View, Image, Text, StyleSheet, Dimensions, StatusBar } from 'react-native';
 
 const SplashScreen = ({ navigation }) => {
-    useEffect(() => {
-        // Simulasi penundaan sebelum navigasi ke halaman login
-        setTimeout(() => {
-            navigation.replace('Login'); // Ganti 'Login' dengan nama rute halaman login Anda
-        }, 3000); // Waktu dalam milidetik (misalnya 3000ms = 3 detik)
-    }, []);
 
     return (
         <View style={styles.container}>
@@ -16,7 +10,7 @@ const SplashScreen = ({ navigation }) => {
                 source={require('../assets/images/aem_logo.png')}
                 style={styles.image}
             />
-            <Text style={styles.footerText}>V1.0.0</Text>
+            <Text style={styles.footerText}>V1.1.4</Text>
         </View>
     );
 };

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, TextInput, Text, StyleSheet, TouchableOpacity, ActivityIndicator, Image, ScrollView } from 'react-native';
+import { View, TextInput, Text, StyleSheet, TouchableOpacity, Image, ScrollView } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 
 const SearchMaterialScreen = () => {
@@ -42,6 +42,14 @@ const SearchMaterialScreen = () => {
     }
   };
 
+  const SkeletonPlaceholder = () => (
+    <View style={styles.skeletonContainer}>
+      <View style={styles.skeletonText} />
+      <View style={styles.skeletonText} />
+      <View style={styles.skeletonText} />
+    </View>
+  );
+
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <View style={styles.backgroundContainer}>
@@ -51,7 +59,7 @@ const SearchMaterialScreen = () => {
           </TouchableOpacity>
           <TextInput
             style={styles.input}
-            placeholder="Enter Internal Number Here ..."
+            placeholder="Enter part number here..."
             value={internalSN}
             onChangeText={setInternalSN}
             placeholderTextColor="#888"
@@ -62,8 +70,13 @@ const SearchMaterialScreen = () => {
         </View>
       </View>
 
-      {loading ? (
-        <ActivityIndicator size="large" color="#00d163" style={{ marginTop: 20 }} />
+      {internalSN.length === 0 && !loading && !material ? (
+        <View style={styles.initialStateContainer}>
+          <Image source={require('../assets/icon/searching.png')} style={styles.initialStateImage} />
+          <Text style={styles.initialStateText}>What are you looking for?</Text>
+        </View>
+      ) : loading ? (
+        <SkeletonPlaceholder /> // Skeleton loading saat data sedang dimuat
       ) : (
         <>
           {error && !material ? (
@@ -186,6 +199,41 @@ const styles = StyleSheet.create({
     fontSize: 18,
     color: '#333',
     fontWeight: 'bold',
+  },
+  initialStateContainer: {
+    alignItems: 'center',
+    marginTop: 150,
+  },
+  initialStateImage: {
+    width: 150,
+    height: 150,
+    marginBottom: 20,
+  },
+  initialStateText: {
+    fontSize: 18,
+    color: '#333',
+    fontWeight: 'bold',
+  },
+  skeletonContainer: {
+    backgroundColor: '#e0e0e0',
+    borderRadius: 10,
+    padding: 20,
+    width: '90%',
+    marginTop: 20,
+    borderColor: '#ddd',
+    borderWidth: 1,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 5,
+    elevation: 5,
+  },
+  skeletonText: {
+    height: 20,
+    backgroundColor: '#c0c0c0',
+    borderRadius: 4,
+    marginBottom: 10,
+    width: '100%',
   },
 });
 

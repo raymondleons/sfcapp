@@ -52,6 +52,10 @@ const MaterialShortageScreen = () => {
                                 <View style={styles.textContainer}>
                                     <Text style={styles.partNumber}>{item.part_number}</Text>
                                     <Text style={styles.partDesc}>{item.part_desc}</Text>
+                                    <Text style={styles.partDesc}>
+    <Text style={styles.qtyShort}>QTY Short: </Text>
+    {item.qty_short}
+</Text>
                                     <Text style={styles.dateMissed}>Missed on: {item.date_missed}</Text>
                                 </View>
                             </View>
@@ -75,6 +79,10 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         paddingHorizontal: 15,
         marginBottom: 30,
+    },
+    qtyShort:{
+        fontWeight: 'bold', // Ini membuat teks menjadi bold
+        fontSize: 16, 
     },
     backIcon: {
         width: 24,

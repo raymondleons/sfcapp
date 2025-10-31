@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, Image, StyleSheet, ScrollView, TextInput, TouchableOpacity, StatusBar, ToastAndroid, ActivityIndicator } from 'react-native';
 import axios from 'axios';
 import { useNavigation } from '@react-navigation/native';
@@ -8,8 +8,8 @@ const TransferToIQC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [material, setMaterial] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [reload, setReload] = useState(false);
   const [badge, setBadge] = useState(null);
+  const inputRef = useRef(null); // Tambahkan referensi ke TextInput
   const navigation = useNavigation();
 
   // Fetch user badge from AsyncStorage
@@ -33,30 +33,30 @@ const TransferToIQC = () => {
       } else {
         setMaterial(null);
       }
-    }, 500); // Delay of 500ms
+    }, 500);
 
-    return () => clearTimeout(delayDebounceFn); // Cleanup timeout on component unmount or searchQuery change
+    return () => clearTimeout(delayDebounceFn);
   }, [searchQuery]);
 
   // Fetch data from API
   const fetchData = async () => {
     setIsLoading(true);
     try {
-      const cleanedQuery = searchQuery.trim(); // Remove any extra spaces
+      const cleanedQuery = searchQuery.trim();
       console.log(`Fetching from: http://win-psfc.cei.com.sg:3000/api/material/internal_sn/${cleanedQuery}`);
   
       const response = await axios.get(
         `http://win-psfc.cei.com.sg:3000/api/material/internal_sn/${cleanedQuery}`,
         {
           headers: {
-            'Authorization': 'Bearer token',  // Replace with valid token
+            'Authorization': 'Bearer token',
             'Content-Type': 'application/json',
           },
         }
       );
       
       const data = response.data;
-      console.log('API response:', data);  // Log full response
+      console.log('API response:', data);
       
       if (Array.isArray(data) && data.length > 0 && data[0].status === 0) {
         setMaterial(data[0]);
@@ -74,43 +74,41 @@ const TransferToIQC = () => {
   };
 
   // Handle material transfer to IQC
-const handleTransfer = async (material) => {
-  if (!badge) {
-    ToastAndroid.show('User badge not found.', ToastAndroid.SHORT);
-    return;
-  }
+  const handleTransfer = async (material) => {
+    if (!badge) {
+      ToastAndroid.show('User badge not found.', ToastAndroid.SHORT);
+      return;
+    }
 
-  try {
-    const date = new Date();
-    const dateReceived = date.toISOString().split('T')[0];
-    const timeReceived = date.toTimeString().split(' ')[0];
-    const receivedDatetime = `${dateReceived} ${timeReceived}`;
+    try {
+      const date = new Date();
+      const dateReceived = date.toISOString().split('T')[0];
+      const timeReceived = date.toTimeString().split(' ')[0];
+      const receivedDatetime = `${dateReceived} ${timeReceived}`;
 
-    // Prepare data to send to the backend
-    const payload = {
-      internal_sn: material.internal_sn, // Rename to internal_sn
-      badge: badge,                      // Rename to badge
-      received_datetime: receivedDatetime,
-    };    
+      const payload = {
+        internal_sn: material.internal_sn,
+        badge: badge,
+        received_datetime: receivedDatetime,
+      };
 
-    console.log('Sending payload:', payload); // Log the payload for debugging
+      console.log('Sending payload:', payload);
 
-    // Send data to iqc_received API
-    const response = await axios.post('http://win-psfc.cei.com.sg:3000/api/material/transfer-to-iqc', payload);
+      const response = await axios.post('http://win-psfc.cei.com.sg:3000/api/material/transfer-to-iqc', payload);
 
-    if (response.status === 200) {
-      ToastAndroid.show('Material transferred to IQC successfully', ToastAndroid.SHORT);
-      setSearchQuery('');
-      setMaterial(null);
-    } else {
+      if (response.status === 200) {
+        ToastAndroid.show('Material transferred to IQC successfully', ToastAndroid.SHORT);
+        setSearchQuery('');
+        setMaterial(null);
+        inputRef.current.focus(); // Kembali fokus ke TextInput setelah penginputan sukses
+      } else {
+        ToastAndroid.show('Failed to transfer material to IQC. Please try again.', ToastAndroid.SHORT);
+      }
+    } catch (error) {
+      console.error('Error during material transfer to IQC:', error.response || error.message);
       ToastAndroid.show('Failed to transfer material to IQC. Please try again.', ToastAndroid.SHORT);
     }
-  } catch (error) {
-    console.error('Error during material transfer to IQC:', error.response || error.message);
-    ToastAndroid.show('Failed to transfer material to IQC. Please try again.', ToastAndroid.SHORT);
-  }
-};
-
+  };
 
   return (
     <>
@@ -123,6 +121,7 @@ const handleTransfer = async (material) => {
       </View>
       <View style={styles.container}>
         <TextInput
+          ref={inputRef} // Assign the ref to TextInput
           style={styles.input}
           placeholder="Enter Internal SN"
           value={searchQuery}

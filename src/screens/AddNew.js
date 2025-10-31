@@ -63,68 +63,80 @@ const AddNew = () => {
 
     const [isSubmitting, setIsSubmitting] = useState(false);
 
-const handleAddNew = async () => {
-    if (isSubmitting) return; // Mencegah submit ganda
-    setIsSubmitting(true); // Menandai sedang submit
+    const handleAddNew = async () => {
+        if (isSubmitting) return; // Prevent duplicate submission
+        setIsSubmitting(true); // Mark as submitting
     
-    if (!partNumber || !qtyReceived || !receiptTraveller || !po || !packingList) {
-        Alert.alert('Missing Information', 'Please fill in all fields.');
-        setIsSubmitting(false);
-        return;
-    }
-
-    try {
-        const formData = new FormData();
-        formData.append('part_number', partNumber);
-        formData.append('qty_received', qtyReceived);
-        formData.append('receipt_traveller', receiptTraveller);
-        formData.append('po', po);
-        formData.append('remarks_received', remarks);
-        formData.append('packing_list', packingList);
-        formData.append('badge', badge);
-        if (imageUri) {
-            formData.append('gambar', {
-                uri: imageUri,
-                type: 'image/jpeg',
-                name: imageName,
-            });
+        if (!partNumber || !qtyReceived || !receiptTraveller || !po || !packingList) {
+            Alert.alert('Missing Information', 'Please fill in all fields.');
+            setIsSubmitting(false);
+            return;
         }
-
-        console.log('Sending data to API:', formData);
-
-        await axios.post('http://win-psfc.cei.com.sg:3000/api/material/add', formData, {
-            headers: {
-                'Content-Type': 'multipart/form-data',
-            },
-        });
-
-        ToastAndroid.showWithGravity(
-            'Success Input',
-            ToastAndroid.LONG,
-            ToastAndroid.BOTTOM
-        );
-
-        setTimeout(() => {
-            navigation.navigate('Receiving');
-            setIsSubmitting(false); // Reset submit state setelah navigasi
-        }, 1000);
-
-        // Reset fields
-        setPartNumber('');
-        setQtyReceived('');
-        setReceiptTraveller('');
-        setPO('');
-        setRemarks('');
-        setImageUri(null);
-        setImageName(null);
-        setPackingList('');
-        qtyReceivedRef.current.focus();
-    } catch (error) {
-        console.error('Error adding new material:', error);
-        Alert.alert('Error', 'Failed to add material.');
-        setIsSubmitting(false); // Reset submit state jika gagal
-    }
-};
+    
+        try {
+            const formData = new FormData();
+            formData.append('part_number', partNumber);
+            formData.append('qty_received', qtyReceived);
+            formData.append('receipt_traveller', receiptTraveller);
+            formData.append('po', po);
+            formData.append('remarks_received', remarks);
+            formData.append('packing_list', packingList);
+            formData.append('badge', badge);
+            if (imageUri) {
+                formData.append('gambar', {
+                    uri: imageUri,
+                    type: 'image/jpeg',
+                    name: imageName,
+                });
+            }
+    
+            console.log('Sending data to API:', formData);
+    
+            const response = await axios.post('http://win-psfc.cei.com.sg:3000/api/material/add', formData, {
+                headers: {
+                    'Content-Type': 'multipart/form-data',
+                },
+            });
+    
+            // Check for a success or error message from the backend
+            if (response.data && response.data.message) {
+                ToastAndroid.showWithGravity(
+                    'Success Input',
+                    ToastAndroid.LONG,
+                    ToastAndroid.BOTTOM
+                );
+                setTimeout(() => {
+                    navigation.navigate('Receiving');
+                    setIsSubmitting(false); // Reset submit state after navigation
+                }, 1000);
+            } else {
+                // Display an error alert if no message is provided in the response
+                Alert.alert('Error', 'Failed to add material.');
+                setIsSubmitting(false);
+            }
+    
+            // Reset fields
+            setPartNumber('');
+            setQtyReceived('');
+            setReceiptTraveller('');
+            setPO('');
+            setRemarks('');
+            setImageUri(null);
+            setImageName(null);
+            setPackingList('');
+            qtyReceivedRef.current.focus();
+    
+        } catch (error) {
+            console.error('Error adding new material:', error);
+    
+            // Check if the error has a response object and extract the error message
+            const errorMessage = error.response?.data?.message || 'Failed to add material.';
+            
+            Alert.alert('Error', errorMessage); // Display the error message from the backend
+            setIsSubmitting(false); // Reset submit state if error occurs
+        }
+    };
+    
   
 
     const getLocationByPartNumber = (partNumber) => {
@@ -250,10 +262,11 @@ const handleAddNew = async () => {
             />
             <ScrollView contentContainerStyle={styles.scrollContainer}>
                 <View style={styles.inputContainer}>
-                    <TextInput
-                        ref={partNumberRef} // Reference for Part Number input
+                <TextInput
+                        ref={partNumberRef}
                         style={styles.input}
                         placeholder="Part Number"
+                        placeholderTextColor="#999" // Tambahkan ini
                         value={partNumber}
                         onChangeText={handlePartNumberChange}
                         returnKeyType="next"
@@ -263,6 +276,7 @@ const handleAddNew = async () => {
                         ref={qtyReceivedRef}
                         style={styles.input}
                         placeholder="Qty Received"
+                        placeholderTextColor="#999" // Tambahkan ini
                         keyboardType="numeric"
                         value={qtyReceived}
                         onChangeText={handleQtyReceivedChange}
@@ -273,6 +287,7 @@ const handleAddNew = async () => {
                         ref={receiptTravellerRef}
                         style={styles.input}
                         placeholder="Receipt Traveller (RT)"
+                        placeholderTextColor="#999" // Tambahkan ini
                         value={receiptTraveller}
                         onChangeText={handleReceiptTravellerChange}
                         returnKeyType="next"
@@ -282,6 +297,7 @@ const handleAddNew = async () => {
                         ref={poRef}
                         style={styles.input}
                         placeholder="PO"
+                        placeholderTextColor="#999" // Tambahkan ini
                         value={po}
                         onChangeText={handlePOChange}
                         returnKeyType="next"
@@ -291,6 +307,7 @@ const handleAddNew = async () => {
                         ref={remarksRef}
                         style={styles.input}
                         placeholder="Sub Location"
+                        placeholderTextColor="#999" // Tambahkan ini
                         value={remarks}
                         onChangeText={text => setRemarks(text)}
                         returnKeyType="done"
@@ -301,6 +318,7 @@ const handleAddNew = async () => {
                         ref={packingListRef}
                         style={styles.input}
                         placeholder="Packing List"
+                        placeholderTextColor="#999" // Tambahkan ini
                         value={packingList}
                         onChangeText={text => setPackingList(text)}
                         returnKeyType="done"
@@ -354,6 +372,9 @@ const styles = StyleSheet.create({
         padding: 12,
         marginBottom: 15,
         fontSize: 16,
+        color: '#000', // Pastikan warna teks hitam
+        backgroundColor: '#fff', // Pastikan background putih
+        placeholderTextColor: '#999', // Warna placeholder yang jelas
     },
     addButton: {
         backgroundColor: '#00d163',

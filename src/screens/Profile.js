@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, Image, StyleSheet, TouchableOpacity, ScrollView, StatusBar, ToastAndroid, Alert } from 'react-native';
+import { View, Text, Image, StyleSheet, TouchableOpacity, ScrollView, StatusBar, ToastAndroid, Alert, PermissionsAndroid } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import RNFS from 'react-native-fs'; // Impor pustaka react-native-fs
 import BottomNavbar from '../components/BottomNavbar'; // Sesuaikan path dengan lokasi BottomNavbar Anda
 
 const Profile = () => {
@@ -70,12 +71,7 @@ const Profile = () => {
           {
             text: 'Logout',
             onPress: async () => {
-              // Hapus semua data di AsyncStorage
               await AsyncStorage.clear();
-
-              // Hapus data lain yang terkait, seperti token, cookies, atau cache di sini.
-              // Jika Anda menggunakan pustaka seperti `react-native-cookies`, Anda dapat memanggil fungsi seperti `clearAll()`.
-
               ToastAndroid.showWithGravityAndOffset(
                 'Logout Success!',
                 ToastAndroid.LONG,
@@ -93,6 +89,80 @@ const Profile = () => {
     } catch (error) {
       console.error('Error during logout:', error);
       Alert.alert('Error', 'Failed to log out. Please try again.');
+    }
+  };
+
+  // Fungsi untuk meminta izin penyimpanan
+  const requestStoragePermission = async () => {
+    try {
+      const granted = await PermissionsAndroid.request(
+        PermissionsAndroid.PERMISSIONS.WRITE_EXTERNAL_STORAGE,
+        {
+          title: 'Storage Permission',
+          message: 'This app needs access to your storage to download updates.',
+          buttonNeutral: 'Ask Me Later',
+          buttonNegative: 'Cancel',
+          buttonPositive: 'OK',
+        }
+      );
+      return granted === PermissionsAndroid.RESULTS.GRANTED;
+    } catch (err) {
+      console.warn(err);
+      return false;
+    }
+  };
+
+  // Fungsi untuk memeriksa pembaruan versi dan mengunduh APK
+  const handleCheckUpdate = async () => {
+    const currentVersion = "1.0.0"; // Versi aplikasi saat ini
+    const versionCheckUrl = 'http://10.64.3.1/repo/version.json'; // URL ke version.json
+
+    try {
+      const response = await fetch(versionCheckUrl);
+      if (!response.ok) {
+        throw new Error('Failed to fetch version information');
+      }
+
+      const data = await response.json();
+      const latestVersion = data.latest_version;
+      const downloadUrl = data.download_url;
+      const apkFilePath = `${RNFS.DownloadDirectoryPath}/app-release.apk`; // Path tempat menyimpan APK
+
+      if (latestVersion !== currentVersion) {
+        const permissionGranted = await requestStoragePermission();
+        if (!permissionGranted) {
+          Alert.alert('Permission Denied', 'Storage permission is required to download updates.');
+          return;
+        }
+
+        // Unduh file APK
+        RNFS.downloadFile({
+          fromUrl: downloadUrl,
+          toFile: apkFilePath,
+        }).promise
+          .then(() => {
+            Alert.alert(
+              'Download Complete',
+              'The update has been downloaded. Please install it manually from your downloads folder.'
+            );
+          })
+          .catch((error) => {
+            console.error('Download failed:', error);
+            Alert.alert('Error', 'Failed to download update. Please try again later.');
+          });
+      } else {
+        // Jika tidak ada pembaruan, tampilkan ToastAndroid
+        ToastAndroid.showWithGravityAndOffset(
+          'Latest Version',
+          ToastAndroid.SHORT,
+          ToastAndroid.BOTTOM,
+          0,
+          200
+        );
+      }
+    } catch (error) {
+      console.error('Error checking for updates:', error);
+      Alert.alert('Error', 'Failed to check for updates. Please try again later.');
     }
   };
 
@@ -164,10 +234,19 @@ const Profile = () => {
               <Text style={styles.sectionSubText}>View and set your favorite locations</Text>
             </View>
           </TouchableOpacity>
+
+          {/* Menu Check Update Version */}
+          <TouchableOpacity style={styles.sectionItem} onPress={handleCheckUpdate}>
+            <Image source={require('../assets/icon/update.png')} style={styles.icon} />
+            <View style={styles.sectionTextWrapper}>
+              <Text style={styles.sectionText}>Check Update Version</Text>
+              <Text style={styles.sectionSubText}>Check if a new update is available</Text>
+            </View>
+          </TouchableOpacity>
         </View>
 
         {/* Tambahkan tulisan Version di atas tombol Logout */}
-        <Text style={styles.versionText}>Version 1.0.0</Text>
+        <Text style={styles.versionText}>Version 1.1.4</Text>
 
         {/* Tombol Logout */}
         <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
@@ -183,7 +262,7 @@ const styles = StyleSheet.create({
   container: {
     flexGrow: 1,
     backgroundColor: '#f5f5f5',
-    paddingBottom: 100, // Tambahan padding bawah agar konten tidak tertutup BottomNavbar
+    paddingBottom: 100,
     padding: 15,
   },
   header: {

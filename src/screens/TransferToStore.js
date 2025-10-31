@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, Image, StyleSheet, ScrollView, TextInput, TouchableOpacity, StatusBar, Alert, ToastAndroid } from 'react-native';
+import { View, Text, Image, StyleSheet, ScrollView, TextInput, TouchableOpacity, StatusBar, ToastAndroid, ActivityIndicator } from 'react-native';
 import axios from 'axios';
 import { useNavigation } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -9,9 +9,10 @@ const TransferToStore = () => {
   const [material, setMaterial] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [reload, setReload] = useState(false);
-  const [badge, setBadge] = useState(null); // State for user badge
+  const [badge, setBadge] = useState(null);
   const navigation = useNavigation();
 
+  // Fetch user badge from AsyncStorage
   useEffect(() => {
     const fetchBadge = async () => {
       const userData = await AsyncStorage.getItem('user_data');
@@ -24,66 +25,122 @@ const TransferToStore = () => {
     fetchBadge();
   }, []);
 
+  // Debounce logic to delay the API request
   useEffect(() => {
-    const fetchData = async () => {
-      if (!searchQuery) {
+    const delayDebounceFn = setTimeout(() => {
+      if (searchQuery) {
+        fetchData();
+      } else {
         setMaterial(null);
-        return;
       }
+    }, 500); // Delay of 500ms
 
-      setIsLoading(true);
-      try {
-        const response = await axios.get(`http://win-psfc.cei.com.sg:3000/api/material/internal_sn/${searchQuery}`);
-        const data = response.data;
-        if (data.material && data.material.status === 1) {
-          setMaterial(data.material);
-          handleTransfer(data.material);
+    return () => clearTimeout(delayDebounceFn); // Cleanup timeout on component unmount or searchQuery change
+  }, [searchQuery]);
+
+  // Fetch data from API
+  const fetchData = async () => {
+    setIsLoading(true);
+    try {
+      const cleanedQuery = searchQuery.trim(); // Remove any extra spaces
+      console.log(`Fetching from: http://win-psfc.cei.com.sg:3000/api/material/internal_sn/${cleanedQuery}`);
+  
+      const response = await axios.get(
+        `http://win-psfc.cei.com.sg:3000/api/material/internal_sn/${cleanedQuery}`,
+        {
+          headers: {
+            'Authorization': 'Bearer token',  // Replace with valid token
+            'Content-Type': 'application/json',
+          },
+        }
+      );
+      
+      const data = response.data;
+      console.log('API response:', data);  // Log full response
+
+      if (Array.isArray(data) && data.length > 0 && data[0].status === 3) {
+        const material = data[0];
+
+        // Check if internal_sn is available
+        if (!material.internal_sn) {
+          ToastAndroid.show('Internal SN is missing for this material.', ToastAndroid.SHORT);
+          setMaterial(null);
+          return;
+        }
+
+        // Check if supply_sub_inventory is available in the material object
+        if (material.supply_sub_inventory) {
+          console.log(`Supply sub-inventory: ${material.supply_sub_inventory}`); // Log the supply_sub_inventory for verification
+          setMaterial(material);
+          handleTransfer(material);
         } else {
+          ToastAndroid.show('Supply sub-inventory not found for this internal SN', ToastAndroid.SHORT);
           setMaterial(null);
         }
-      } catch (error) {
-        console.error('Error fetching material:', error);
+      } else {
         setMaterial(null);
-      } finally {
-        setIsLoading(false);
+        ToastAndroid.show('Material not found or not ready for transfer', ToastAndroid.SHORT);
       }
-    };
+    } catch (error) {
+      console.error('Error fetching material:', error.response?.data || error.message);
+      ToastAndroid.show('Failed to fetch material. Please try again.', ToastAndroid.SHORT);
+    } finally {
+      setIsLoading(false);
+    }
+};
 
-    fetchData();
-  }, [searchQuery, reload]);
 
+
+  // Handle material transfer to IQC
   const handleTransfer = async (material) => {
     if (!badge) {
-      Alert.alert('Error', 'User badge not found.');
+      ToastAndroid.show('User badge not found.', ToastAndroid.SHORT);
       return;
     }
-
+  
     try {
       const date = new Date();
       const dateReceived = date.toISOString().split('T')[0];
       const timeReceived = date.toTimeString().split(' ')[0];
-
-      await axios.post('http://win-psfc.cei.com.sg:3000/api/material/update_status', {
+      const receivedDatetime = `${dateReceived} ${timeReceived}`;
+  
+      // Validate qty_received or fallback to qty_stock
+      const qtyToUse = material.qty_stock > 0 ? material.qty_stock : material.qty_received;
+  
+      if (qtyToUse <= 0) {
+        ToastAndroid.show('Invalid quantity for transfer.', ToastAndroid.SHORT);
+        return;
+      }
+  
+      // Prepare data to send to the backend
+      const payload = {
+        part_id: material.part_id,
+        qty_received: qtyToUse, // Use qtyToUse here instead of material.qty_stock
+        supply_sub_inventory: material.supply_sub_inventory,
         internal_sn: material.internal_sn,
-        status: 2,
-        badge_received_iqc: badge,
-        date_received_iqc: dateReceived,
-        time_received_iqc: timeReceived,
-      });
-
-      await axios.post('http://win-psfc.cei.com.sg:3000/api/material/update_qty_stock', {
-        internal_sn: material.internal_sn,
-      });
-
-      ToastAndroid.show('Material status and qty stock updated successfully', ToastAndroid.SHORT);
-      setReload(!reload);
-      setSearchQuery(''); // Mengosongkan input setelah sukses
+        badge_transfer_store: badge,
+        date_transfer_store: receivedDatetime,
+      };
+  
+      console.log('Sending payload:', payload); // Log the payload for debugging
+  
+      // Send data to transfer-to-store API
+      const response = await axios.post('http://win-psfc.cei.com.sg:3000/api/material/transfer-to-store', payload);
+  
+      if (response.status === 200) {
+        ToastAndroid.show('Material transferred to STORE successfully', ToastAndroid.SHORT);
+        setSearchQuery('');
+        setMaterial(null);
+      } else {
+        ToastAndroid.show('Failed to transfer material to STORE. Please try again.', ToastAndroid.SHORT);
+      }
     } catch (error) {
-      console.error('Error updating material status or qty stock:', error);
-      Alert.alert('Error', 'Failed to update material status or qty stock. Please try again.');
+      console.error('Error during material transfer to STORE:', error.response?.data || error.message);
+      ToastAndroid.show('Failed to transfer material to STORE. Please try again.', ToastAndroid.SHORT);
     }
   };
-
+  
+  
   return (
     <>
       <StatusBar backgroundColor="#00d163" barStyle="light-content" />
@@ -103,50 +160,53 @@ const TransferToStore = () => {
           autoFocus={true}
         />
       </View>
-      <ScrollView style={styles.scrollView}>
-      {searchQuery === '' ? (
+      {isLoading ? (
+        <ActivityIndicator size="large" color="#00d163" style={styles.loader} />
+      ) : (
+        <ScrollView style={styles.scrollView}>
+          {searchQuery === '' ? (
             <View style={styles.notFoundContainer}>
               <Image source={require('../assets/icon/searching.png')} style={styles.notFoundImage} />
               <Text style={styles.noResultText}>What are you looking for?</Text>
             </View>
           ) : material ? (
-          <View style={styles.card}>
-            <Image
-              source={{ uri: material.gambar ? `http://10.64.3.1/SFC/PTST.Batam/${material.gambar}` : require('../assets/images/no_preview.png') }}
-              style={styles.gambar}
-            />
-            <View style={styles.row}>
-              <Text style={styles.title}>{material.internal_sn}</Text>
-            </View>
-            <Text style={styles.description}>{material.part_desc}</Text>
+            <View style={styles.card}>
+              <Image
+                source={{ uri: material.gambar ? `http://10.64.3.1/SFC/PTST.Batam/${material.gambar}` : require('../assets/images/no_preview.png') }}
+                style={styles.gambar}
+              />
+              <View style={styles.row}>
+                <Text style={styles.title}>{material.internal_sn}</Text>
+              </View>
+              <Text style={styles.description}>{material.part_desc}</Text>
 
-            {/* Tambahan kolom untuk informasi material lainnya */}
-            <View style={styles.row}>
-              <Text style={styles.columnTitle}>Part Number:</Text>
-              <Text style={styles.columnValue}>{material.part_number}</Text>
+              <View style={styles.row}>
+                <Text style={styles.columnTitle}>Part Number:</Text>
+                <Text style={styles.columnValue}>{material.part_number}</Text>
+              </View>
+              <View style={styles.row}>
+                <Text style={styles.columnTitle}>Quantity:</Text>
+                <Text style={styles.columnValue}>{material.qty}</Text>
+              </View>
+              <View style={styles.row}>
+                <Text style={styles.columnTitle}>Location:</Text>
+                <Text style={styles.columnValue}>{material.location}</Text>
+              </View>
+              <View style={styles.row}>
+                <Text style={styles.columnTitle}>Received Date:</Text>
+                <Text style={styles.columnValue}>{material.date_received}</Text>
+              </View>
             </View>
-            <View style={styles.row}>
-              <Text style={styles.columnTitle}>Quantity:</Text>
-              <Text style={styles.columnValue}>{material.qty}</Text>
-            </View>
-            <View style={styles.row}>
-              <Text style={styles.columnTitle}>Location:</Text>
-              <Text style={styles.columnValue}>{material.location}</Text>
-            </View>
-            <View style={styles.row}>
-              <Text style={styles.columnTitle}>Received Date:</Text>
-              <Text style={styles.columnValue}>{material.date_received}</Text>
-            </View>
-          </View>
-       ) : (
-        !isLoading && (
-          <View style={styles.notFoundContainer}>
-            <Image source={require('../assets/icon/notfound.png')} style={styles.notFoundImage} />
-            <Text style={styles.noResultText}>Material not found</Text>
-          </View>
-        )
+          ) : (
+            !isLoading && (
+              <View style={styles.notFoundContainer}>
+                <Image source={require('../assets/icon/notfound.png')} style={styles.notFoundImage} />
+                <Text style={styles.noResultText}>Material not found</Text>
+              </View>
+            )
+          )}
+        </ScrollView>
       )}
-      </ScrollView>
     </>
   );
 };
@@ -159,7 +219,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#00d163',
   },
   backButton: {
-    marginRight: 8, // Atur jarak antara ikon back dan teks
+    marginRight: 8,
   },
   backIcon: {
     width: 24,
@@ -211,7 +271,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 8, // Tambahkan margin bawah untuk jarak antar kolom
+    marginBottom: 8,
   },
   title: {
     fontSize: 18,
@@ -221,7 +281,7 @@ const styles = StyleSheet.create({
   description: {
     fontSize: 14,
     color: '#666',
-    marginBottom: 16, // Menambahkan margin bawah di bawah deskripsi
+    marginBottom: 16,
   },
   columnTitle: {
     fontSize: 16,
@@ -232,12 +292,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#666',
   },
-  noResultText: {
-    textAlign: 'center',
-    fontSize: 16,
-    color: '#666',
-    marginTop: 20,
-  },
   notFoundContainer: {
     justifyContent: 'center',
     alignItems: 'center',
@@ -247,6 +301,9 @@ const styles = StyleSheet.create({
     width: 150,
     height: 150,
     marginBottom: 20,
+  },
+  loader: {
+    marginTop: 20,
   },
 });
 

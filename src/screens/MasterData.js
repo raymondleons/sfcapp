@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -11,26 +11,50 @@ import {
   Modal,
   ActivityIndicator,
   ToastAndroid,
-  Button,
+  Alert,
 } from 'react-native';
 import axios from 'axios';
+import RNPrint from 'react-native-print';
 import { useNavigation } from '@react-navigation/native';
+import RNFetchBlob from 'rn-fetch-blob';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+const getBarcodeBase64 = async (text) => {
+  try {
+    let imageUrl = `https://bwipjs-api.metafloor.com/?bcid=code128&text=${encodeURIComponent(text)}&scale=2&height=8&includetext=false`;
+    const resp = await RNFetchBlob.config({
+      fileCache: true,
+    }).fetch('GET', imageUrl);
+    const base64 = await resp.base64();
+    await AsyncStorage.setItem(`barcode_${text}`, base64);
+    return 'data:image/png;base64,' + base64;
+  } catch (error) {
+    console.error('Error generating barcode:', error);
+    return null;
+  }
+};
 
 const MasterData = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [materials, setMaterials] = useState([]);
   const [loading, setLoading] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
-  const [editMode, setEditMode] = useState(false);
+  const [qtyModalVisible, setQtyModalVisible] = useState(false);
   const [selectedMaterial, setSelectedMaterial] = useState(null);
-  const [subLocation, setSubLocation] = useState('');
+  const [qty, setQty] = useState('');
   const navigation = useNavigation();
+  const [deleteConfirmModalVisible, setDeleteConfirmModalVisible] = useState(false);
+  const [qtyIssue, setQtyIssue] = useState('');
+  const inputRef = useRef(null); // Tambahkan useRef
 
   useEffect(() => {
     if (searchQuery) {
       fetchMaterials();
     }
-  }, [searchQuery]);
+    if (inputRef.current) {
+      inputRef.current.focus(); // Atur fokus ke TextInput
+    }
+  }, [searchQuery]); // useEffect dijalankan setiap kali searchQuery berubah
 
   const fetchMaterials = async () => {
     setLoading(true);
@@ -53,51 +77,175 @@ const MasterData = () => {
     }
   };
 
+  const handleDeleteMaterial = async () => {
+    if (!selectedMaterial) return;
+
+    try {
+      await axios.delete(`http://win-psfc.cei.com.sg:3000/api/material/${selectedMaterial.id_received}`);
+      setMaterials((prevMaterials) =>
+        prevMaterials.filter((material) => material.id_received !== selectedMaterial.id_received)
+      );
+      closeModal();
+      ToastAndroid.show('Material deleted successfully!', ToastAndroid.SHORT);
+    } catch (error) {
+      console.error('Error deleting material:', error);
+      ToastAndroid.show('Failed to delete material', ToastAndroid.SHORT);
+    }
+  };
+
+  const handleEditMaterial = () => {
+    if (!selectedMaterial) return;
+    navigation.navigate('EditMaterial', { material: selectedMaterial });
+  };
+
   const openModal = (material) => {
     if (material) {
       setSelectedMaterial(material);
-      setSubLocation(material.sub_location || ''); // Set sub_location correctly
       setModalVisible(true);
     }
   };
 
+  const openDeleteConfirmModal = () => {
+    setModalVisible(false);
+    setDeleteConfirmModalVisible(true);
+  };
+
+  const closeDeleteConfirmModal = () => {
+    setDeleteConfirmModalVisible(false);
+  };
+
   const closeModal = () => {
     setModalVisible(false);
-    setTimeout(() => {
-      setSelectedMaterial(null);
-      setEditMode(false);
-    }, 300); // Tambahkan delay untuk memastikan modal benar-benar tertutup sebelum state di-reset
+    setSelectedMaterial(null);
+    setQty('');
   };
 
-  const handleEdit = () => {
-    setEditMode(true);
+  const openQtyModal = () => {
+    setModalVisible(false);
+    setQtyModalVisible(true);
   };
 
-  const handleSave = async () => {
-    if (selectedMaterial && selectedMaterial.internal_sn) {
-      try {
-        const updatedData = {
-          sub_location: subLocation,
-        };
+  const closeQtyModal = () => {
+    setQtyModalVisible(false);
+    setQtyIssue('');
+  };
 
-        await axios.put(
-          `http://win-psfc.cei.com.sg:3000/api/material/internal_sn/sublocation/${selectedMaterial.internal_sn}`,
-          updatedData
-        );
-        ToastAndroid.show('Sub Location updated successfully', ToastAndroid.SHORT);
-
-        await fetchMaterials(); // Refresh list setelah update
-
-        closeModal();
-      } catch (error) {
-        console.error('Error updating Sub Location:', error);
-        ToastAndroid.show('Failed to update Sub Location', ToastAndroid.SHORT);
-      }
-    } else {
-      ToastAndroid.show('No material selected for update', ToastAndroid.SHORT);
+  const handleQtySubmit = () => {
+    if (!qtyIssue || isNaN(qtyIssue) || Number(qtyIssue) <= 0) {
+      Alert.alert('Invalid Quantity', 'Please enter a valid quantity.');
+      return;
     }
+
+    closeQtyModal();
+    handlePrintLabel();
   };
 
+  const handlePrintLabel = async () => {
+    if (!selectedMaterial) return;
+
+    if (!qtyIssue || isNaN(qtyIssue) || Number(qtyIssue) <= 0) {
+        Alert.alert('Invalid Quantity', 'Please enter a valid quantity.');
+        return;
+    }
+
+    const barcodeInternalSNBase64 = await getBarcodeBase64(selectedMaterial.internal_sn);
+    const barcodePartNumberBase64 = await getBarcodeBase64(selectedMaterial.part_number);
+
+    if (!barcodeInternalSNBase64 || !barcodePartNumberBase64) {
+        Alert.alert('Error', 'Failed to generate barcode. Please try again.');
+        return;
+    }
+
+    const html = `
+        <html>
+            <head>
+                <style>
+                    body {
+                        font-size: 7px;
+                    }
+                    .barcode {
+                        width: 190px;
+                        height: 20px;
+                    }
+                    h6 {
+                        margin: 0;
+                        padding: 5px;
+                        padding-left: 18px;
+                        font-size: 13px;
+                        color: black;
+                    }
+                    .small-text {
+                        font-size: 13px;
+                        padding-left: 18px;
+                    }
+                </style>
+            </head>
+            <body>
+                <table width="100%" cellpadding="0" cellspacing="0">
+                    <tr>
+                        <td width="100%" style="text-color:#00CED1;"><h6><b>PT SURYA TEKNOLOGI [PTST]</b></h6></td>
+                        <td width="20%"></td>
+                    </tr>
+                    <tr>
+                        <td class="small-text" style="padding-top:2px;">S/N: ${selectedMaterial.internal_sn}</td>
+                        <td></td>
+                    </tr>
+                    <tr>
+                        <td colspan="2" class="small-text" style="padding-top:2px;">
+                            <img src="${barcodeInternalSNBase64}" class="barcode" /><br/>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td class="small-text" style="padding-top:2px;">P/N: ${selectedMaterial.part_number}</td>
+                        <td></td>
+                    </tr>
+                    <tr>
+                        <td colspan="2" class="small-text" style="padding-top:2px;">
+                            <img src="${barcodePartNumberBase64}" class="barcode" /><br/>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td class="small-text" style="padding-top:2px;">PO: ${selectedMaterial.po}</td>
+                        <td></td>
+                    </tr>
+                    <tr>
+                        <td class="small-text" style="padding-top:2px;">
+                            <span style="margin-right: 60px;">RT: ${selectedMaterial.receipt_traveller}</span>
+                            Qty: ${qtyIssue}
+                        </td>
+                        <td></td>
+                    </tr>
+                    <tr>
+                        <td class="small-text" style="padding-top:2px;font-size: 9px;">Location:  
+                        <span style="font-size: 9px;">${selectedMaterial.location_rack}</span>
+                        </td>
+                        <td></td>
+                    </tr>
+                    <tr>
+                        <td colspan="2" class="small-text" style="padding-top:2px; font-size: 9px;">${selectedMaterial.part_desc}</td>
+                    </tr>
+                </table>
+            </body>
+        </html>
+    `;
+
+    try {
+        console.log('Before print');
+        await RNPrint.print({ html });
+        console.log('After print');
+        ToastAndroid.show('Label printed successfully!', ToastAndroid.SHORT);
+    } catch (error) {
+        console.error('Printing Error:', error);
+        Alert.alert('Error', 'Failed to print label. Please try again.');
+    } finally {
+      closeModal();
+      closeQtyModal();
+      setSearchQuery('');
+      navigation.replace('MasterData'); // Ganti dengan replace
+      console.log('After navigation');
+    }
+};
+  
   return (
     <>
       <StatusBar backgroundColor="#00d163" barStyle="light-content" />
@@ -172,69 +320,60 @@ const MasterData = () => {
           )}
         </ScrollView>
       )}
-      <Modal
-        animationType="slide"
-        transparent={true}
-        visible={modalVisible}
-        onRequestClose={closeModal}
-      >
+
+      <Modal animationType="slide" transparent={true} visible={qtyModalVisible} onRequestClose={closeQtyModal}>
+        <TouchableOpacity style={styles.qtyModalOverlay} onPress={closeQtyModal} activeOpacity={1}>
+          <TouchableOpacity style={styles.qtyModalContainer} activeOpacity={1} onPress={() => {}}>
+            <Text style={styles.qtyModalTitle}>Enter Qty Issues</Text>
+            <TextInput
+              style={styles.qtyInput}
+              placeholder="Quantity"
+              keyboardType="numeric"
+              value={qtyIssue}
+              onChangeText={(text) => setQtyIssue(text.replace(/[^0-9]/g, ''))}
+              autoFocus={true}
+            />
+            <TouchableOpacity style={styles.submitButton} onPress={handleQtySubmit}>
+              <Text style={styles.submitButtonText}>Submit</Text>
+            </TouchableOpacity>
+          </TouchableOpacity>
+        </TouchableOpacity>
+      </Modal>
+
+      <Modal animationType="slide" transparent={true} visible={modalVisible} onRequestClose={closeModal}>
         <TouchableOpacity style={styles.modalOverlay} onPress={closeModal}>
           <View style={styles.modalContainer}>
             {selectedMaterial ? (
-              editMode ? (
-                <>
-                  <Text style={styles.modalTitle}>Edit Material</Text>
-                  <View style={styles.inputContainer}>
-                    <Text style={styles.label}>Internal SN:</Text>
-                    <TextInput
-                      style={styles.inactiveInput}
-                      value={selectedMaterial.internal_sn}
-                      editable={false}
-                    />
-                    <Text style={styles.label}>Part Description:</Text>
-                    <TextInput
-                      style={styles.inactiveInput}
-                      value={selectedMaterial.part_desc}
-                      editable={false}
-                    />
-                    <Text style={styles.label}>Part Number:</Text>
-                    <TextInput
-                      style={styles.inactiveInput}
-                      value={selectedMaterial.part_number}
-                      editable={false}
-                    />
-                    <Text style={styles.label}>Location:</Text>
-                    <TextInput
-                      style={styles.inactiveInput}
-                      value={selectedMaterial.location_rack}
-                      editable={false}
-                    />
-                    <Text style={styles.label}>Sub Location:</Text>
-                    <TextInput
-                      style={styles.editableInput}
-                      placeholder="Enter Sub Location"
-                      value={subLocation}
-                      onChangeText={setSubLocation}
-                    />
-                  </View>
-                  <Button title="Save" onPress={handleSave} color="#00d163" />
-                </>
-              ) : (
-                <>
-                  <Text style={styles.modalTitle}>Material Options</Text>
-                  <TouchableOpacity style={styles.modalButton} onPress={handleEdit}>
-                    <Text style={[styles.modalButtonText, styles.editButtonText]}>Edit</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity style={styles.modalButton}>
-                    <Text style={[styles.modalButtonText, styles.deleteButtonText]}>Delete</Text>
-                  </TouchableOpacity>
-                </>
-              )
+              <>
+                <Text style={styles.modalTitle}>Material Options</Text>
+                <TouchableOpacity onPress={openQtyModal} style={styles.modalButton}>
+                  <Text style={styles.modalButtonText}>Print Label</Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={openDeleteConfirmModal} style={styles.modalButton}>
+                  <Text style={styles.deleteButtonText}>Delete Material</Text>
+                </TouchableOpacity>
+              </>
             ) : (
               <Text>No material selected</Text>
             )}
           </View>
         </TouchableOpacity>
+      </Modal>
+
+      <Modal animationType="slide" transparent={true} visible={deleteConfirmModalVisible} onRequestClose={closeDeleteConfirmModal}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContainer}>
+            <Text style={styles.modalTitle}>Are you sure you want to delete this material?</Text>
+            <View style={styles.modalButtons}>
+              <TouchableOpacity onPress={handleDeleteMaterial} style={styles.modalButton}>
+                <Text style={styles.modalButtonText}>Yes, Delete</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={closeDeleteConfirmModal} style={styles.modalButton}>
+                <Text style={styles.modalButtonText}>Cancel</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
       </Modal>
     </>
   );
@@ -430,11 +569,73 @@ const styles = StyleSheet.create({
     color: '#00d163',
     fontWeight: 'bold',
   },
+  
   deleteButtonText: {
     color: 'red',
+    fontSize: 18,
+    fontWeight: 'bold',
   },
   editButtonText: {
     color: 'black',
+  },
+  qtyModalOverlay: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+  },
+  qtyModalContainer: {
+    backgroundColor: '#fff',
+    padding: 20,
+    borderRadius: 10,
+    width: '80%',
+    alignItems: 'center',
+  },
+  qtyModalTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    marginBottom: 10,
+  },
+  qtyInput: {
+    borderWidth: 1,
+    borderColor: '#ddd',
+    borderRadius: 5,
+    padding: 10,
+    width: '100%',
+    marginBottom: 20,
+    textAlign: 'center',
+  },
+  printButton: {
+    backgroundColor: '#00d163',
+    padding: 10,
+    borderRadius: 5,
+    alignItems: 'center',
+    width: '100%',
+    marginBottom: 10,
+  },
+  printButtonText: {
+    fontSize: 18,
+    color: '#000000',
+    fontWeight: 'bold',
+  },
+  cancelButton: {
+    alignItems: 'center',
+    padding: 10,
+  },
+  cancelButtonText: {
+    color: 'red',
+    fontSize: 16,
+  },
+  submitButton: {
+    backgroundColor: '#00d163',
+    padding: 10,
+    borderRadius: 5,
+    alignItems: 'center',
+    width: '100%',
+  },
+  submitButtonText: {
+    color: '#fff',
+    fontSize: 16,
   },
 });
 

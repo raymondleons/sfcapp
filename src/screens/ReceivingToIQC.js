@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, Text, Image, StyleSheet, ScrollView, TextInput, TouchableOpacity, StatusBar, ToastAndroid, ActivityIndicator } from 'react-native';
 import axios from 'axios';
 import { useNavigation } from '@react-navigation/native';
@@ -8,11 +8,9 @@ const ReceivingToIQC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [material, setMaterial] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [reload, setReload] = useState(false);
   const [badge, setBadge] = useState(null);
   const navigation = useNavigation();
-
-  // Create a reference for the TextInput
-  const searchInputRef = useRef(null);
 
   // Fetch user badge from AsyncStorage
   useEffect(() => {
@@ -25,11 +23,6 @@ const ReceivingToIQC = () => {
     };
 
     fetchBadge();
-
-    // Focus the search input when the component is mounted
-    if (searchInputRef.current) {
-      searchInputRef.current.focus();  // Set focus on the TextInput
-    }
   }, []);
 
   // Debounce logic to delay the API request
@@ -49,25 +42,31 @@ const ReceivingToIQC = () => {
   const fetchData = async () => {
     setIsLoading(true);
     try {
+      const cleanedQuery = searchQuery.trim(); // Remove any extra spaces
+      console.log(`Fetching from: http://win-psfc.cei.com.sg:3000/api/material/internal_sn/${cleanedQuery}`);
+  
       const response = await axios.get(
-        `http://win-psfc.cei.com.sg:3000/api/material/internal_sn/${searchQuery}`,
+        `http://win-psfc.cei.com.sg:3000/api/material/internal_sn/${cleanedQuery}`,
         {
           headers: {
-            'Authorization': 'Bearer token',
+            'Authorization': 'Bearer token',  // Replace with valid token
             'Content-Type': 'application/json',
           },
         }
       );
+      
       const data = response.data;
-      if (data.material && data.material.status === 1) {
-        setMaterial(data.material);
-        handleTransfer(data.material);
+      console.log('API response:', data);  // Log full response
+      
+      if (Array.isArray(data) && data.length > 0 && data[0].status === 1) {
+        setMaterial(data[0]);
+        handleTransfer(data[0]);
       } else {
         setMaterial(null);
         ToastAndroid.show('Material not found', ToastAndroid.SHORT);
       }
     } catch (error) {
-      console.error('Error fetching material:', error);
+      console.error('Error fetching material:', error.response?.data || error.message);
       ToastAndroid.show('Failed to fetch material. Please try again.', ToastAndroid.SHORT);
     } finally {
       setIsLoading(false);
@@ -75,42 +74,42 @@ const ReceivingToIQC = () => {
   };
 
   // Handle material transfer to IQC
-  const handleTransfer = async (material) => {
-    if (!badge) {
-      ToastAndroid.show('User badge not found.', ToastAndroid.SHORT);
-      return;
+const handleTransfer = async (material) => {
+  if (!badge) {
+    ToastAndroid.show('User badge not found.', ToastAndroid.SHORT);
+    return;
+  }
+
+  try {
+    const date = new Date();
+    const dateReceived = date.toISOString().split('T')[0];
+    const timeReceived = date.toTimeString().split(' ')[0];
+    const receivedDatetime = `${dateReceived} ${timeReceived}`;
+
+    // Prepare data to send to the backend
+    const payload = {
+      internal_sn: material.internal_sn, // Rename to internal_sn
+      badge: badge,                      // Rename to badge
+      received_datetime: receivedDatetime,
+    };    
+
+    console.log('Sending payload:', payload); // Log the payload for debugging
+
+    // Send data to iqc_received API
+    const response = await axios.post('http://win-psfc.cei.com.sg:3000/api/material/update-receiving-to-iqc/', payload);
+
+    if (response.status === 200) {
+      ToastAndroid.show('Material receiving to IQC successfully', ToastAndroid.SHORT);
+      setSearchQuery('');
+      setMaterial(null);
+    } else {
+      ToastAndroid.show('Failed to receiving material to IQC. Please try again.', ToastAndroid.SHORT);
     }
-
-    try {
-      const date = new Date();
-      const dateReceived = date.toISOString().split('T')[0];
-      const timeReceived = date.toTimeString().split(' ')[0];
-      const receivedDatetime = `${dateReceived} ${timeReceived}`;
-
-      // Prepare data to send to the backend
-      const payload = {
-        material_received_id: material.internal_sn, // Ensure this is correct
-        received_datetime: receivedDatetime,
-        received_by: badge,
-      };
-
-      console.log('Sending payload:', payload); // Log the payload for debugging
-
-      // Send data to iqc_received API
-      const response = await axios.post('POST http://win-psfc.cei.com.sg:3000/api/material/update-receiving-to-iqc', payload);
-
-      if (response.status === 200) {
-        ToastAndroid.show('Material transferred to IQC successfully', ToastAndroid.SHORT);
-        setSearchQuery('');
-        setMaterial(null);
-      } else {
-        ToastAndroid.show('Failed to transfer material to IQC. Please try again.', ToastAndroid.SHORT);
-      }
-    } catch (error) {
-      console.error('Error during material transfer to IQC:', error.response || error.message);
-      ToastAndroid.show('Failed to transfer material to IQC. Please try again.', ToastAndroid.SHORT);
-    }
-  };
+  } catch (error) {
+    console.error('Error during material transfer to IQC:', error.response || error.message);
+    ToastAndroid.show('Failed to transfer material to IQC. Please try again.', ToastAndroid.SHORT);
+  }
+};
 
 
   return (
@@ -120,11 +119,10 @@ const ReceivingToIQC = () => {
         <TouchableOpacity onPress={() => navigation.navigate('Dashboard')} style={styles.backButton}>
           <Image source={require('../assets/icon/back.png')} style={styles.backIcon} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Receiving IQC</Text>
+        <Text style={styles.headerTitle}>Receiving to IQC</Text>
       </View>
       <View style={styles.container}>
         <TextInput
-          ref={searchInputRef}  // Attach the reference to the TextInput
           style={styles.input}
           placeholder="Enter Internal SN"
           value={searchQuery}
